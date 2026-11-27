@@ -436,6 +436,8 @@ const DSP = (() => {
     studio: { decay: 0.7, pre: 0.008, d0: 0.15, d1: 0.55, er: [[0.011, 0.5], [0.019, 0.35], [0.027, 0.25]] },
     room: { decay: 1.2, pre: 0.012, d0: 0.2, d1: 0.65, er: [[0.015, 0.5], [0.024, 0.4], [0.037, 0.3]] },
     hall: { decay: 2.4, pre: 0.024, d0: 0.25, d1: 0.78, er: [[0.023, 0.5], [0.041, 0.4], [0.059, 0.3], [0.077, 0.2]] },
+    plate: { decay: 1.6, pre: 0.012, d0: 0.05, d1: 0.35, er: [] },
+    haram: { decay: 6.5, pre: 0.055, d0: 0.35, d1: 0.9, er: [[0.055, 0.55], [0.093, 0.45], [0.141, 0.35], [0.197, 0.28], [0.263, 0.2], [0.331, 0.15]] },
     mosque: { decay: 4.2, pre: 0.035, d0: 0.3, d1: 0.86, er: [[0.037, 0.6], [0.061, 0.45], [0.089, 0.35], [0.121, 0.28], [0.163, 0.2]] }
   };
   function makeIRData(sr, rv, seed) {
@@ -486,11 +488,15 @@ if (typeof module !== 'undefined') module.exports = DSP;
   const fmtDate = t => new Date(t).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) + ' · ' + new Date(t).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
 
   /* ---------------- الإعدادات الجاهزة ---------------- */
-  const BASE = { nr: 45, autoTrim: true, warmth: 2, clarity: 4, air: 2, comp: 40, tuneMode: 'stabilize', tuneAmt: 25, maqam: 'bayati', tonic: 'auto', revType: 'studio', rev: 18, echo: 0, echoTime: 300, echoFb: 25, volume: 0 };
+  const BASE = { nr: 45, autoTrim: true, body: 0, sat: 0, warmth: 2, clarity: 4, air: 2, comp: 40, tuneMode: 'stabilize', tuneAmt: 25, maqam: 'bayati', tonic: 'auto', revType: 'studio', rev: 18, echo: 0, echoTime: 300, echoFb: 25, volume: 0 };
   const PRESETS = {
     natural: { name: 'طبيعي', p: {} },
     mosque: { name: 'مسجد', p: { nr: 55, warmth: 3, comp: 50, tuneAmt: 30, revType: 'mosque', rev: 38, echo: 12, echoTime: 320, echoFb: 25 } },
     hall: { name: 'خاشع', p: { nr: 50, warmth: 4, clarity: 3, air: 1, comp: 45, tuneAmt: 30, revType: 'hall', rev: 30 } },
+    luxury: { name: 'فخامة وعمق', p: { nr: 55, body: 4, warmth: 4, clarity: 3.5, air: 1.5, comp: 65, sat: 30, tuneAmt: 30, revType: 'mosque', rev: 34, echo: 8, echoTime: 380, echoFb: 20 } },
+    haram: { name: 'الحرم', p: { nr: 55, body: 3, warmth: 4, clarity: 3, air: 1, comp: 60, sat: 20, tuneAmt: 30, revType: 'haram', rev: 40, echo: 10, echoTime: 460, echoFb: 30 } },
+    radio: { name: 'إذاعة', p: { nr: 60, body: 5, warmth: 3, clarity: 5, air: 2, comp: 80, sat: 25, tuneAmt: 25, revType: 'plate', rev: 14 } },
+    night: { name: 'هادي ليلي', p: { nr: 55, body: 3, warmth: 6, clarity: 2, air: -3, comp: 60, sat: 15, tuneAmt: 30, revType: 'hall', rev: 36, echo: 6, echoTime: 520, echoFb: 25 } },
     library: { name: 'دافي (زي الفيديو)', p: { nr: 50, warmth: 6, clarity: 1.5, air: -4, comp: 65, tuneAmt: 25, revType: 'hall', rev: 30, echo: 0 } },
     studio: { name: 'استوديو', p: { nr: 55, clarity: 5, air: 3, comp: 60, revType: 'studio', rev: 10 } },
     raw: { name: 'من غير تأثيرات', p: { nr: 0, autoTrim: false, warmth: 0, clarity: 0, air: 0, comp: 0, tuneMode: 'off', tuneAmt: 0, rev: 0, echo: 0 } }
@@ -503,17 +509,19 @@ if (typeof module !== 'undefined') module.exports = DSP;
       { id: 'nr', label: 'إزالة الوش', min: 0, max: 100, unit: '٪' },
       { id: 'autoTrim', label: 'قص السكوت من الأول والآخر', type: 'check' }] },
     { title: 'الوضوح والفخامة', open: true, items: [
+      { id: 'body', label: 'عمق (صدر الصوت)', min: 0, max: 8, step: 0.5, unit: ' dB' },
       { id: 'warmth', label: 'تفخيم', min: -4, max: 8, step: 0.5, unit: ' dB' },
       { id: 'clarity', label: 'وضوح', min: 0, max: 10, step: 0.5 },
       { id: 'air', label: 'لمعة (بالسالب = أدفى)', min: -6, max: 8, step: 0.5 },
-      { id: 'comp', label: 'توحيد العالي والواطي', min: 0, max: 100, unit: '٪' }] },
+      { id: 'comp', label: 'توحيد العالي والواطي', min: 0, max: 100, unit: '٪' },
+      { id: 'sat', label: 'غنى ودفء (تشبّع خفيف)', min: 0, max: 100, unit: '٪' }] },
     { title: 'تثبيت النغمة (أوتو تيون)', items: [
       { id: 'tuneMode', label: 'الوضع', type: 'select', options: [['off', 'مقفول'], ['stabilize', 'تثبيت ناعم (من غير ما يغيّر النغمة)'], ['maqam', 'على المقام']] },
       { id: 'tuneAmt', label: 'القوة', min: 0, max: 100, unit: '٪', showIf: p => p.tuneMode !== 'off' },
       { id: 'maqam', label: 'المقام', type: 'select', showIf: p => p.tuneMode === 'maqam', options: [['bayati', 'بياتي'], ['rast', 'راست'], ['saba', 'صبا'], ['hijaz', 'حجاز'], ['nahawand', 'نهاوند'], ['kurd', 'كرد'], ['sikah', 'سيكاه'], ['ajam', 'عجم'], ['quarter', 'أي نغمة (ربع تون)']] },
       { id: 'tonic', label: 'القرار', type: 'select', showIf: p => p.tuneMode === 'maqam', options: TONICS }] },
     { title: 'الريفيرب', items: [
-      { id: 'revType', label: 'المكان', type: 'select', options: [['studio', 'استوديو'], ['room', 'أوضة'], ['hall', 'قاعة'], ['mosque', 'مسجد بقبة']] },
+      { id: 'revType', label: 'المكان', type: 'select', options: [['studio', 'استوديو'], ['plate', 'بلَيت ناعم'], ['room', 'أوضة'], ['hall', 'قاعة'], ['mosque', 'مسجد بقبة'], ['haram', 'الحرم (واسع جداً)']] },
       { id: 'rev', label: 'الكمية', min: 0, max: 100, unit: '٪' }] },
     { title: 'الصدى (إيكو)', items: [
       { id: 'echo', label: 'الكمية', min: 0, max: 100, unit: '٪' },
@@ -824,12 +832,21 @@ if (typeof module !== 'undefined') module.exports = DSP;
     const gn = v => { const n = oc.createGain(); n.gain.value = v; return n; };
     const hp = bq('highpass', 75, 0.707), mud = bq('peaking', 320, 1.0, -P.clarity * 0.4), warm = bq('lowshelf', 180, 0.707, P.warmth);
     const pres = bq('peaking', 3200, 0.9, P.clarity * 0.6), air = bq('highshelf', 7000, 0.707, P.air);
+    const body = bq('lowshelf', 110, 0.707, P.body || 0);
     let last = air;
-    src.connect(hp); hp.connect(mud); mud.connect(warm); warm.connect(pres); pres.connect(air);
+    src.connect(hp); hp.connect(body); body.connect(mud); mud.connect(warm); warm.connect(pres); pres.connect(air);
+    if (P.sat > 0) {
+      const ws = oc.createWaveShaper(), curve = new Float32Array(2048), k = 1 + 4 * P.sat / 100;
+      for (let i = 0; i < 2048; i++) { const v = i / 1023.5 - 1; curve[i] = Math.tanh(k * v) / Math.tanh(k); }
+      ws.curve = curve; ws.oversample = '4x';
+      const sHp = bq('highpass', 150, 0.707), sGain = gn(0.35 * P.sat / 100), mix = gn(1);
+      air.connect(mix); air.connect(sHp); sHp.connect(ws); ws.connect(sGain); sGain.connect(mix);
+      last = mix;
+    }
     if (P.comp > 0) {
       const a = P.comp / 100, comp = oc.createDynamicsCompressor();
       comp.threshold.value = -12 - 24 * a; comp.ratio.value = 1.5 + 4.5 * a; comp.knee.value = 12; comp.attack.value = 0.004; comp.release.value = 0.18;
-      air.connect(comp); last = comp;
+      last.connect(comp); last = comp;
     }
     const master = gn(1);
     last.connect(master);
