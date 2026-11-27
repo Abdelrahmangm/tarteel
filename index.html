@@ -579,15 +579,13 @@ if (typeof module !== 'undefined') module.exports = DSP;
   /* ---------------- الإعدادات الجاهزة ---------------- */
   const BASE = { nr: 45, autoTrim: true, body: 0, sat: 0, warmth: 2, clarity: 4, air: 2, comp: 40, tuneMode: 'stabilize', tuneAmt: 25, maqam: 'bayati', tonic: 'auto', revType: 'studio', rev: 18, echo: 0, echoTime: 300, echoFb: 25, volume: 0 };
   const PRESETS = {
-    natural: { name: 'طبيعي', p: {} },
-    mosque: { name: 'مسجد', p: { nr: 55, warmth: 3, comp: 50, tuneAmt: 30, revType: 'mosque', rev: 38, echo: 12, echoTime: 320, echoFb: 25 } },
-    hall: { name: 'خاشع', p: { nr: 50, warmth: 4, clarity: 3, air: 1, comp: 45, tuneAmt: 30, revType: 'hall', rev: 30 } },
-    luxury: { name: 'فخامة وعمق', p: { nr: 55, body: 4, warmth: 4, clarity: 3.5, air: 1.5, comp: 65, sat: 30, tuneAmt: 30, revType: 'mosque', rev: 34, echo: 8, echoTime: 380, echoFb: 20 } },
+    natural: { name: 'طبيعي', p: { nr: 50, clarity: 4.5, air: 2.5, comp: 50, rev: 14 } },
+    mosque: { name: 'مسجد', p: { nr: 55, warmth: 2, clarity: 4.5, air: 3, comp: 50, tuneAmt: 30, revType: 'mosque', rev: 40, echo: 12, echoTime: 320, echoFb: 25 } },
+    luxury: { name: 'فخامة وعمق', p: { nr: 55, body: 6, warmth: 5, clarity: 3, air: 0.5, comp: 70, sat: 40, tuneAmt: 30, revType: 'mosque', rev: 34, echo: 8, echoTime: 380, echoFb: 20 } },
     haram: { name: 'الحرم', p: { nr: 55, body: 3, warmth: 4, clarity: 3, air: 1, comp: 60, sat: 20, tuneAmt: 30, revType: 'haram', rev: 40, echo: 10, echoTime: 460, echoFb: 30 } },
     radio: { name: 'إذاعة', p: { nr: 60, body: 5, warmth: 3, clarity: 5, air: 2, comp: 80, sat: 25, tuneAmt: 25, revType: 'plate', rev: 14 } },
-    night: { name: 'هادي ليلي', p: { nr: 55, body: 3, warmth: 6, clarity: 2, air: -3, comp: 60, sat: 15, tuneAmt: 30, revType: 'hall', rev: 36, echo: 6, echoTime: 520, echoFb: 25 } },
+    night: { name: 'هادي ليلي', p: { nr: 55, body: 2, warmth: 5, clarity: 1, air: -6, comp: 55, sat: 10, tuneAmt: 30, revType: 'hall', rev: 50, echo: 14, echoTime: 620, echoFb: 35 } },
     library: { name: 'دافي (زي الفيديو)', p: { nr: 50, warmth: 6, clarity: 1.5, air: -4, comp: 65, tuneAmt: 25, revType: 'hall', rev: 30, echo: 0 } },
-    studio: { name: 'استوديو', p: { nr: 55, clarity: 5, air: 3, comp: 60, revType: 'studio', rev: 10 } },
     raw: { name: 'من غير تأثيرات', p: { nr: 0, autoTrim: false, warmth: 0, clarity: 0, air: 0, comp: 0, tuneMode: 'off', tuneAmt: 0, rev: 0, echo: 0 } }
   };
   const presetParams = k => Object.assign({}, BASE, PRESETS[k].p);
