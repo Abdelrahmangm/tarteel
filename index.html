@@ -491,6 +491,7 @@ if (typeof module !== 'undefined') module.exports = DSP;
     natural: { name: 'طبيعي', p: {} },
     mosque: { name: 'مسجد', p: { nr: 55, warmth: 3, comp: 50, tuneAmt: 30, revType: 'mosque', rev: 38, echo: 12, echoTime: 320, echoFb: 25 } },
     hall: { name: 'خاشع', p: { nr: 50, warmth: 4, clarity: 3, air: 1, comp: 45, tuneAmt: 30, revType: 'hall', rev: 30 } },
+    library: { name: 'دافي (زي الفيديو)', p: { nr: 50, warmth: 6, clarity: 1.5, air: -4, comp: 65, tuneAmt: 25, revType: 'hall', rev: 30, echo: 0 } },
     studio: { name: 'استوديو', p: { nr: 55, clarity: 5, air: 3, comp: 60, revType: 'studio', rev: 10 } },
     raw: { name: 'من غير تأثيرات', p: { nr: 0, autoTrim: false, warmth: 0, clarity: 0, air: 0, comp: 0, tuneMode: 'off', tuneAmt: 0, rev: 0, echo: 0 } }
   };
@@ -504,7 +505,7 @@ if (typeof module !== 'undefined') module.exports = DSP;
     { title: 'الوضوح والفخامة', open: true, items: [
       { id: 'warmth', label: 'تفخيم', min: -4, max: 8, step: 0.5, unit: ' dB' },
       { id: 'clarity', label: 'وضوح', min: 0, max: 10, step: 0.5 },
-      { id: 'air', label: 'لمعة', min: 0, max: 8, step: 0.5 },
+      { id: 'air', label: 'لمعة (بالسالب = أدفى)', min: -6, max: 8, step: 0.5 },
       { id: 'comp', label: 'توحيد العالي والواطي', min: 0, max: 100, unit: '٪' }] },
     { title: 'تثبيت النغمة (أوتو تيون)', items: [
       { id: 'tuneMode', label: 'الوضع', type: 'select', options: [['off', 'مقفول'], ['stabilize', 'تثبيت ناعم (من غير ما يغيّر النغمة)'], ['maqam', 'على المقام']] },
@@ -822,7 +823,7 @@ if (typeof module !== 'undefined') module.exports = DSP;
     const bq = (type, f, q, gain) => { const n = oc.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; if (gain != null) n.gain.value = gain; return n; };
     const gn = v => { const n = oc.createGain(); n.gain.value = v; return n; };
     const hp = bq('highpass', 75, 0.707), mud = bq('peaking', 320, 1.0, -P.clarity * 0.4), warm = bq('lowshelf', 180, 0.707, P.warmth);
-    const pres = bq('peaking', 3200, 0.9, P.clarity * 0.6), air = bq('highshelf', 9500, 0.707, P.air);
+    const pres = bq('peaking', 3200, 0.9, P.clarity * 0.6), air = bq('highshelf', 7000, 0.707, P.air);
     let last = air;
     src.connect(hp); hp.connect(mud); mud.connect(warm); warm.connect(pres); pres.connect(air);
     if (P.comp > 0) {
