@@ -32,6 +32,39 @@ const ENGINE = (() => {
     return c;
   }
 
+  /* سلسلة المؤثرات (EQ + تشبّع + ضغط + إرسال مساحة): مشتركة بين العرض والسماع الحي */
+  function buildFx(c, input, p, sr, an, ir) {
+    const bq = (type, f, q, g) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; if (g != null) n.gain.value = g; return n; };
+    const gn = v => { const n = c.createGain(); n.gain.value = v; return n; };
+    let node = input; const chain = n => { node.connect(n); node = n; return n; };
+    if (typeof p.dehum === 'number' && p.dehum > 0) for (let h = 1; h <= 6; h++) { if (p.dehum * h < sr / 2) chain(bq('notch', p.dehum * h, 30)); }
+    chain(bq('highpass', p.hpf, 0.707));
+    if (p.lp < 19000) { chain(bq('lowpass', p.lp, 0.707)); chain(bq('lowpass', p.lp, 0.707)); }
+    if (Math.abs(p.body) > 0.05) chain(bq('lowshelf', 120, 0.707, p.body));
+    if (Math.abs(p.warmth) > 0.05) chain(bq('peaking', 220, 0.7, p.warmth));
+    if (Math.abs(p.mud) > 0.05) chain(bq('peaking', 420, 1.2, p.mud));
+    if (Math.abs(p.pres) > 0.05) chain(bq('peaking', p.presF || 3000, 0.9, p.pres));
+    if (Math.abs(p.air) > 0.05) chain(bq('highshelf', 9000, 0.707, p.air));
+    if (p.sat > 0.01) {
+      const ws = c.createWaveShaper(); ws.curve = satCurve(p.satType, p.sat); ws.oversample = '4x';
+      const hp = bq('highpass', 120, 0.707), wet = gn(0.5 * p.sat), mix = gn(1);
+      node.connect(mix); node.connect(hp); hp.connect(ws); ws.connect(wet); wet.connect(mix); node = mix;
+    }
+    if (p.gr > 0.2 && p.ratio > 1.05) {
+      const comp = c.createDynamicsCompressor(), L = (an && an.speechDb != null ? an.speechDb : -20) + 4;
+      comp.threshold.value = Math.max(-60, Math.min(-3, L - p.gr / (1 - 1 / p.ratio)));
+      comp.ratio.value = Math.min(20, p.ratio); comp.knee.value = 8; comp.attack.value = 0.008; comp.release.value = 0.25;
+      chain(comp);
+    }
+    const master = gn(1); node.connect(master);
+    if (ir) {
+      const conv = c.createConvolver(); const b = c.createBuffer(2, ir[0].length, sr); b.getChannelData(0).set(ir[0]); b.getChannelData(1).set(ir[1]); conv.buffer = b;
+      const sh = bq('highpass', 220, 0.707), sl = bq('lowpass', p.integrity === 'quran' ? 7000 : 9000, 0.707), wet = gn(p.wet * WET_K);
+      node.connect(sh); sh.connect(sl); sl.connect(conv); conv.connect(wet); wet.connect(master);
+    }
+    return master;
+  }
+
   /* المرحلة 2: دي-إيسر + رايدر + تعديلات، ثم الرسم الصوتي، ثم الماسترينج */
   async function stage2(x1, sr, p, an, edits, opts) {
     opts = opts || {};
@@ -56,32 +89,7 @@ const ENGINE = (() => {
     const src = oc.createBufferSource(); src.buffer = buf;
     const bq = (type, f, q, g) => { const n = oc.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; if (g != null) n.gain.value = g; return n; };
     const gn = v => { const n = oc.createGain(); n.gain.value = v; return n; };
-    let node = src; const chain = n => { node.connect(n); node = n; return n; };
-    if (p.dehum) for (let h = 1; h <= 6; h++) { if (p.dehum * h < sr / 2) chain(bq('notch', p.dehum * h, 30)); }
-    chain(bq('highpass', p.hpf, 0.707));
-    if (p.lp < 19000) { chain(bq('lowpass', p.lp, 0.707)); chain(bq('lowpass', p.lp, 0.707)); }
-    if (Math.abs(p.body) > 0.05) chain(bq('lowshelf', 120, 0.707, p.body));
-    if (Math.abs(p.warmth) > 0.05) chain(bq('peaking', 220, 0.7, p.warmth));
-    if (Math.abs(p.mud) > 0.05) chain(bq('peaking', 420, 1.2, p.mud));
-    if (Math.abs(p.pres) > 0.05) chain(bq('peaking', p.presF || 3000, 0.9, p.pres));
-    if (Math.abs(p.air) > 0.05) chain(bq('highshelf', 9000, 0.707, p.air));
-    if (p.sat > 0.01) {
-      const ws = oc.createWaveShaper(); ws.curve = satCurve(p.satType, p.sat); ws.oversample = '4x';
-      const hp = bq('highpass', 120, 0.707), wet = gn(0.5 * p.sat), mix = gn(1);
-      node.connect(mix); node.connect(hp); hp.connect(ws); ws.connect(wet); wet.connect(mix); node = mix;
-    }
-    if (p.gr > 0.2 && p.ratio > 1.05) {
-      const comp = oc.createDynamicsCompressor(), L = (an && an.speechDb != null ? an.speechDb : -20) + 4;
-      comp.threshold.value = Math.max(-60, Math.min(-3, L - p.gr / (1 - 1 / p.ratio)));
-      comp.ratio.value = Math.min(20, p.ratio); comp.knee.value = 8; comp.attack.value = 0.008; comp.release.value = 0.25;
-      chain(comp);
-    }
-    const master = gn(1); node.connect(master);
-    if (ir) {
-      const conv = oc.createConvolver(); const b = oc.createBuffer(2, ir[0].length, sr); b.getChannelData(0).set(ir[0]); b.getChannelData(1).set(ir[1]); conv.buffer = b;
-      const sh = bq('highpass', 220, 0.707), sl = bq('lowpass', p.integrity === 'quran' ? 7000 : 9000, 0.707), wet = gn(p.wet * WET_K);
-      node.connect(sh); sh.connect(sl); sl.connect(conv); conv.connect(wet); wet.connect(master);
-    }
+    const master = buildFx(oc, src, p, sr, an, ir);
     if (bg && bg.data) {
       const bb = oc.createBuffer(1, Math.min(bg.data.length, len), sr); bb.getChannelData(0).set(bg.data.subarray(0, bb.length));
       const bs = oc.createBufferSource(); bs.buffer = bb; const bgG = oc.createGain();
@@ -130,5 +138,5 @@ const ENGINE = (() => {
     return { chans, sr, report: rep };
   }
 
-  return { stage1, stage2, master_, irFor, WET_K };
+  return { stage1, stage2, master_, irFor, buildFx, WET_K };
 })();

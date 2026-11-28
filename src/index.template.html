@@ -160,6 +160,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bor
 .mk{position:absolute;top:0;bottom:0;width:2px;background:rgba(251,230,189,.6)}.mk::after{content:"";position:absolute;top:0;left:2px;border:5px solid transparent;border-top-color:#fbe6bd;border-left-color:#fbe6bd}
 .mkBar{display:flex;gap:8px;margin:10px 0 2px}.mkBar .gbtn{flex:1}
 #mkRow{margin-top:8px}.mkc i{font-style:normal;margin-inline-start:10px;opacity:.55}
+.monRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}.monRow small{color:var(--mut);flex:none}.monRow .seg{flex:1;max-width:260px}
 #flagBtn{position:absolute;inset-inline-end:calc(50% + 66px)}
 .pnRange{display:flex;gap:10px;margin:8px 0}.pnRange>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:18px;background:rgba(255,255,255,.06)}.pnRange small{color:var(--mut)}.pnRange b{font-size:20px}
 .pnStat{min-height:22px;text-align:center;margin:8px 0;color:var(--mut);font-size:14px}.pnStat.rec{color:var(--red)}
@@ -291,6 +292,8 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
         <label class="gbtn" id="importLbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>استيراد صوت أو فيديو<input type="file" accept="audio/*,video/*" id="fileIn" hidden></label>
         <button class="gbtn" id="micCheck">فحص المايك</button>
       </div>
+      <div class="monRow"><small>سماعة المراقبة</small><div class="seg sm" id="monSeg"><button data-m="off" class="on">مقفول</button><button data-m="dry">نظيف</button><button data-m="fx">بالمؤثرات</button></div></div>
+      <p class="tip2" id="monNote" hidden></p>
       <select id="devSel" class="devSel" hidden aria-label="اختيار المايك"></select>
       <div class="micRes" id="micRes" hidden></div>
     </div>

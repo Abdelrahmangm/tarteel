@@ -149,7 +149,7 @@
     try { await DB.clear('recovery'); await DB.put('recovery', { id: 'meta', sr: R.sr, t: Date.now(), kind: prefs.kind }); } catch (e) { }
     Object.assign(R, await makeTap(c, src, onData));
     try { R.wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
-    S.rec = R; haptic();
+    S.rec = R; haptic(); monStart();
     $('#recDot').classList.add('show'); $('#recBtn').classList.add('on'); $('#pauseBtn').hidden = false; $('#flagBtn').hidden = false; $('#pauseBtn').classList.remove('on');
     $('#recHint').textContent = `بيسجّل (${arNum(Math.round(R.sr / 100) / 10)} كيلوهرتز)… اضغط تاني للإيقاف`;
     $('#importLbl').hidden = true; $('#micCheck').hidden = true; $('#kindSeg').classList.add('lock');
@@ -182,7 +182,7 @@
     g.globalAlpha = 1;
   }
   async function stopRec() {
-    const r = S.rec; if (!r) return; S.rec = null; haptic();
+    const r = S.rec; if (!r) return; monStop(); S.rec = null; haptic();
     try { r.src.disconnect(); r.node.disconnect(); r.mute.disconnect(); } catch (e) { }
     r.stream.getTracks().forEach(t => t.stop());
     try { r.wake && r.wake.release(); } catch (e) { }
@@ -750,6 +750,33 @@
 
   /* ================= الربط ================= */
 
+
+  /* ================= سماعة المراقبة (الصوت بيرجّع في السماعة أثناء التسجيل) =================
+     التسجيل نفسه بيتحفظ نضيف من غير مؤثرات. المعاينة الحية بتستخدم نفس سلسلة المؤثرات بتاعة العرض (EQ وتشبّع وضغط وصدى) من غير التنقية والماسترينج. */
+  function monStop() {
+    const M = S.mon; S.mon = null; if (!M) return;
+    try { S.rec && S.rec.src.disconnect(M.inG); } catch (e) { } try { M.inG.disconnect(); } catch (e) { } try { M.out.disconnect(); } catch (e) { }
+  }
+  function monNote() {
+    const n = $('#monNote'), m = S.monMode || 'off'; n.hidden = m === 'off'; if (m === 'off') return;
+    if (!S.rec) { n.textContent = 'هتشتغل أول ما تبدأ التسجيل. استخدم سماعة بس عشان مايحصلش صفير.'; return; }
+    const c = ctx(), lat = Math.round(((c.baseLatency || 0) + (c.outputLatency || 0)) * 1000);
+    let t = 'سماعة بس عشان مايحصلش صفير. ' + (lat ? `التأخير حوالي ${arNum(lat)} مللي ثانية.` : 'التأخير مش معروف على الجهاز ده.');
+    if (lat > 80) t += ' التأخير عالي (غالباً بلوتوث) — الأفضل تقفّل المراقبة.';
+    if (m === 'fx') t += ` بطابع «${MODES.BY[defaultState(prefs.kind).mode].ar}»، من غير التنقية والماسترينج. التسجيل بيتحفظ نضيف.`;
+    n.textContent = t;
+  }
+  function monStart() {
+    monStop(); const R = S.rec, m = S.monMode || 'off'; if (m === 'off' || !R) { monNote(); return; }
+    const c = ctx(), sr = c.sampleRate, inG = c.createGain(); R.src.connect(inG); let tail = inG;
+    if (m === 'fx') {
+      const p = MODES.resolve(defaultState(prefs.kind), null); p.dehum = 0;
+      tail = ENGINE.buildFx(c, inG, p, sr, null, p.wet > 0 ? ENGINE.irFor(sr, p.space, p.decay || 1, p.mono) : null);
+    }
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; // حماية للأذن
+    tail.connect(lim); lim.connect(c.destination); S.mon = { inG, out: lim }; monNote();
+  }
+
   /* ================= علامات + إعادة تسجيل جزء (Punch & Roll) ================= */
   function curPos() {
     if (S.playing) return Math.min(S.cur.dur, S.proj.edits.trimS + Math.max(0, ctx().currentTime - S.playing.t0));
@@ -852,6 +879,7 @@
     $('#prompter').hidden = prefs.kind !== 'speech';
     $('#recBtn').addEventListener('click', () => S.rec ? stopRec() : startRec());
     $('#pauseBtn').addEventListener('click', togglePause); $('#flagBtn').addEventListener('click', flagWhileRecording);
+    $('#monSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.monMode = b.dataset.m; $$('#monSeg button').forEach(x => x.classList.toggle('on', x === b)); S.rec ? monStart() : monNote(); });
     $('#mkAdd').addEventListener('click', addMark); $('#pnOpen').addEventListener('click', openPunch); $('#pnClose').addEventListener('click', closePunch);
     $('#mkRow').addEventListener('click', e => { const d = e.target.closest('[data-mkdel]'); if (d) { e.stopPropagation(); S.proj.edits.markers = marks().filter(k => k.id !== d.dataset.mkdel); commit(false); renderMarks(); return; } const b = e.target.closest('[data-mk]'); if (!b) return; const k = marks().find(x => x.id === b.dataset.mk); if (!k) return; S.cursor = k.t; updCursor(); if (k.t > S.proj.edits.trimS && k.t < S.proj.edits.trimE) play(abSel, k.t - S.proj.edits.trimS); });
     $('#pnSetS').addEventListener('click', () => { if (PN.stage === 'rec' || PN.stage === 'pre') return; PN.s = Math.min(curPos(), S.cur.dur - 0.3); if (PN.e - PN.s < 0.3) PN.e = pnNextMark(PN.s); pnReset(); });
