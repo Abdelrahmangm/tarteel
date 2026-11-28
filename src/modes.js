@@ -84,6 +84,16 @@ const MODES = (() => {
   const BY = {}; LIST.forEach(m => BY[m.id] = m);
   const CORE = ['quran_pure', 'quran_golden', 'quran_modern', 'quran_haram', 'quran_madinah', 'quran_qiyam', 'voice_clean', 'radio_classic', 'radio_modern', 'voice_deep', 'voice_intimate', 'voice_documentary'];
 
+  /* طوابع ميكروفون عامة ومسافة */
+  const MICS = {
+    condenser: { ar: 'كوندنسر', desc: 'لمعة وتفاصيل أكتر', air: 2, pres: 1, body: -0.5 },
+    ribbon: { ar: 'ريبون', desc: 'دافي وناعم', air: -3, warmth: 1.5, pres: -1, body: 1 },
+    broadcast: { ar: 'دايناميك إذاعي', desc: 'قريب وممتلئ', body: 2.5, pres: 1.5, air: -1.5, mud: -0.5 },
+    tube: { ar: 'تيوب', desc: 'غني بتشبّع خفيف', warmth: 1.5, sat: 0.15, air: -1, body: 1 }
+  };
+  const DISTS = { near: { ar: 'قريب', body: 1.5, air: -0.5 }, far: { ar: 'بعيد', body: -1.5, pres: -1, wet: 0.03 } };
+  let DNA_ = null; const setDNA = d => { DNA_ = d; };
+
   /* القيم المحايدة (شدة صفر) */
   const NEUTRAL = { hpf: 40, lp: 20000, body: 0, warmth: 0, mud: 0, pres: 0, air: 0, deess: 0, plos: 0, ratio: 1, gr: 0, rider: 0, sat: 0, wet: 0 };
 
@@ -120,6 +130,12 @@ const MODES = (() => {
       if (an.sibDb != null && an.sibDb > -8) p.deess = Math.min(1, p.deess + 0.2);
       if (an.hum) p.dehum = an.hum; else p.dehum = 0;
     }
+    // طابع ميكروفون عام ومسافة (تلوين نغمي تقريبي، مش محاكاة لميكروفون معين)
+    const mc = MICS[st.mic], ds = DISTS[st.dist];
+    if (mc) for (const k in mc) { if (k === 'sat') p.sat = Math.min(0.8, p.sat + mc[k]); else p[k] = (p[k] || 0) + mc[k]; }
+    if (ds) for (const k in ds) { if (k === 'wet') { if (p.space !== 'dry') p.wet = Math.min(0.32, p.wet + ds[k]); } else p[k] = (p[k] || 0) + ds[k]; }
+    // بصمة صوتك: بتقرّب التسجيل لطابعك المعتاد (بعد ٣ تسجيلات). من غير تغيير نغمة أو سرعة
+    if (st.dnaOn && DNA_ && an && typeof SMART !== 'undefined') { const o = SMART.dnaOffsets(DNA_, an, quran ? 2 : 3); p.body += o.body; p.mud += o.mud; p.pres += o.pres; p.air += o.air; p.deess = Math.min(1, p.deess + o.deess); }
     // تعديلات «احترافي» لها الأولوية
     Object.assign(p, st.pro || {});
     // حماية التلاوة: سقف للتنقية والتشبّع والضغط والريفيرب
@@ -174,6 +190,6 @@ const MODES = (() => {
     return out;
   }
 
-  return { SPACES, MASTERS, LIST, BY, CORE, resolve, autoProduce, parseCommand };
+  return { SPACES, MASTERS, LIST, BY, CORE, MICS, DISTS, setDNA, resolve, autoProduce, parseCommand };
 })();
 if (typeof module !== 'undefined') module.exports = MODES;

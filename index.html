@@ -169,6 +169,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bor
 .sRow{display:flex;align-items:center;gap:10px;margin-top:6px}.sRow label{flex:none;width:92px;font-size:12.5px;color:var(--mut)}.sRow input[type=range]{flex:1;min-width:0}.sRow output{flex:none;width:56px;direction:ltr;unicode-bidi:isolate;text-align:end;font-size:12.5px;color:var(--mut)}
 .sMore{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08)}.sMore[hidden]{display:none}.sMore .chk{margin-top:6px}.sMore .gbtn{margin-top:8px}
 .miss{color:var(--red);font-size:12.5px}
+#smartCard{padding:0}#smartCard>summary{list-style:none;cursor:pointer;padding:16px 18px;font-weight:700;font-size:16px;display:flex;justify-content:space-between;align-items:center}#smartCard>summary::-webkit-details-marker{display:none}#smartCard>summary::after{content:"▾";opacity:.6;transition:transform .3s}#smartCard[open]>summary::after{transform:rotate(180deg)}
+#smartCard .smTabs,#smartCard .smPane{padding:0 16px 14px}#smartCard .smTabs{flex-wrap:wrap;overflow:visible}.smPane[hidden]{display:none}.lblS{display:block;color:var(--mut);margin:8px 0 4px}
+.smItem{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:8px;border-radius:16px;background:rgba(255,255,255,.06);font-size:13.5px}.smItem b{flex:1;min-width:0}.smItem .gbtn{flex:none}.smItem input[type=checkbox]{flex:none}
+.dnaSum{padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06);font-size:13.5px;margin-bottom:8px;color:var(--mut)}
+.refList{margin:8px 0;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06);font-size:13.5px;line-height:1.9}
+.exStems{margin-top:8px}
+.prLoad{display:flex;align-items:center;gap:10px;margin:6px 0}.prLoad small{color:var(--mut);font-size:12px;line-height:1.5}
 #flagBtn{position:absolute;inset-inline-end:calc(50% + 66px)}
 .pnRange{display:flex;gap:10px;margin:8px 0}.pnRange>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:18px;background:rgba(255,255,255,.06)}.pnRange small{color:var(--mut)}.pnRange b{font-size:20px}
 .pnStat{min-height:22px;text-align:center;margin:8px 0;color:var(--mut);font-size:14px}.pnStat.rec{color:var(--red)}
@@ -289,7 +296,8 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
     </div>
     <div class="glass panel rec-panel">
       <div class="seg" id="kindSeg"><button data-kind="quran">تلاوة</button><button data-kind="speech">كلام وبودكاست</button></div>
-      <textarea id="prompter" class="prompter" placeholder="نص للقراءة أثناء التسجيل (اختياري)" hidden></textarea>
+      <textarea id="prompter" class="prompter" placeholder="نص للقراءة أثناء التسجيل (اختياري)"></textarea>
+      <div class="prLoad"><label class="gbtn sm" id="prFile">تحميل نص من ملف<input type="file" id="prIn" accept=".txt,text/plain" hidden></label><small id="prNote"></small></div>
       <canvas id="liveWave"></canvas>
       <div class="timer" id="timer">٠٠:٠٠</div>
       <div class="meter"><div id="meterFill"></div></div>
@@ -376,6 +384,31 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
       <label class="gbtn sm wide" id="mixAddLbl">+ إضافة مسار صوتي<input type="file" id="mixIn" accept="audio/*" hidden></label>
       <p class="tip2" id="mixNote"></p>
     </div>
+    <details class="glass panel" id="smartCard">
+      <summary>أدوات ذكية</summary>
+      <div class="chips smTabs" id="smTabs"><button class="chip on" data-p="cut">تقطيع ذكي</button><button class="chip" data-p="dna">بصمة صوتي</button><button class="chip" data-p="ref">صوت مرجعي</button><button class="chip" data-p="mic">ميكروفون</button></div>
+      <div class="smPane" id="sm-cut">
+        <p class="tip2" id="smCutNote"></p>
+        <div class="btnRow" id="smCutBtns"><button class="gbtn sm" id="smClips">اقترح لحظات للمشاركة</button><button class="gbtn sm" id="smSil">اقترح قص السكتات</button></div>
+        <div id="smRes"></div>
+      </div>
+      <div class="smPane" id="sm-dna" hidden>
+        <p class="tip2">بصمة صوتك ملف محلي على جهازك بس، من توازن نغمتك وديناميكيتك وطبقة صوتك التقريبية. بتستخدمها عشان تقرّب كل تسجيل لطابعك المعتاد. مش بصمة هوية ومش استنساخ صوت.</p>
+        <div class="dnaSum" id="dnaSum"></div>
+        <div class="btnRow"><button class="gbtn sm" id="dnaAdd">أضف التسجيل ده لبصمتي</button><button class="gbtn sm" id="dnaClear">امسح البصمة</button></div>
+        <label class="chk small"><input type="checkbox" id="dnaOn"><span>خصّص المعالجة على صوتي (بعد ٣ تسجيلات)</span></label>
+      </div>
+      <div class="smPane" id="sm-ref" hidden>
+        <p class="tip2">اختار تسجيل عاجبك وانت ليك حق استخدامه. التطبيق بيقارن توازن النغمة والديناميكية بس، وبيقترح ضبط تقريبي لتسجيلك. مابيقلّدش صوت المتكلم ومابيطابقش المساحة.</p>
+        <label class="gbtn sm wide">اختار صوت مرجعي<input type="file" id="refIn" accept="audio/*" hidden></label>
+        <div id="refRes"></div>
+      </div>
+      <div class="smPane" id="sm-mic" hidden>
+        <p class="tip2">طابع نغمي عام، مش محاكاة لميكروفون معين. ومش بيصلّح بعد المايك ولا غرفة التسجيل الأصلية.</p>
+        <small class="lblS">الميكروفون</small><div class="chips" id="micChips"></div>
+        <small class="lblS">المسافة</small><div class="chips" id="distChips"></div>
+      </div>
+    </details>
   </section>
 </div>
 
@@ -411,6 +444,8 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
   <label class="sl">بروفايل الإخراج</label><select id="exProf" class="inp"></select>
   <div class="report" id="exSum"></div>
   <div class="exp"><button class="gbtn warm" id="exShare">مشاركة</button><button class="gbtn" id="exSave">حفظ على الجهاز</button></div>
+  <button class="gbtn wide exStems" id="exStems" hidden>تصدير المسارات منفصلة (ZIP)</button>
+  <p class="tip2" id="exStemsNote" hidden>كل مسار لوحده بنفس الطول، ٢٤-بت، من غير تطبيع علو صوت.</p>
   <p class="tip2">الأصل بتاعك مابيتغيرش أبداً — التصدير بيعمل ملف جديد.</p>
 </div></div>
 
@@ -1058,6 +1093,16 @@ const MODES = (() => {
   const BY = {}; LIST.forEach(m => BY[m.id] = m);
   const CORE = ['quran_pure', 'quran_golden', 'quran_modern', 'quran_haram', 'quran_madinah', 'quran_qiyam', 'voice_clean', 'radio_classic', 'radio_modern', 'voice_deep', 'voice_intimate', 'voice_documentary'];
 
+  /* طوابع ميكروفون عامة ومسافة */
+  const MICS = {
+    condenser: { ar: 'كوندنسر', desc: 'لمعة وتفاصيل أكتر', air: 2, pres: 1, body: -0.5 },
+    ribbon: { ar: 'ريبون', desc: 'دافي وناعم', air: -3, warmth: 1.5, pres: -1, body: 1 },
+    broadcast: { ar: 'دايناميك إذاعي', desc: 'قريب وممتلئ', body: 2.5, pres: 1.5, air: -1.5, mud: -0.5 },
+    tube: { ar: 'تيوب', desc: 'غني بتشبّع خفيف', warmth: 1.5, sat: 0.15, air: -1, body: 1 }
+  };
+  const DISTS = { near: { ar: 'قريب', body: 1.5, air: -0.5 }, far: { ar: 'بعيد', body: -1.5, pres: -1, wet: 0.03 } };
+  let DNA_ = null; const setDNA = d => { DNA_ = d; };
+
   /* القيم المحايدة (شدة صفر) */
   const NEUTRAL = { hpf: 40, lp: 20000, body: 0, warmth: 0, mud: 0, pres: 0, air: 0, deess: 0, plos: 0, ratio: 1, gr: 0, rider: 0, sat: 0, wet: 0 };
 
@@ -1094,6 +1139,12 @@ const MODES = (() => {
       if (an.sibDb != null && an.sibDb > -8) p.deess = Math.min(1, p.deess + 0.2);
       if (an.hum) p.dehum = an.hum; else p.dehum = 0;
     }
+    // طابع ميكروفون عام ومسافة (تلوين نغمي تقريبي، مش محاكاة لميكروفون معين)
+    const mc = MICS[st.mic], ds = DISTS[st.dist];
+    if (mc) for (const k in mc) { if (k === 'sat') p.sat = Math.min(0.8, p.sat + mc[k]); else p[k] = (p[k] || 0) + mc[k]; }
+    if (ds) for (const k in ds) { if (k === 'wet') { if (p.space !== 'dry') p.wet = Math.min(0.32, p.wet + ds[k]); } else p[k] = (p[k] || 0) + ds[k]; }
+    // بصمة صوتك: بتقرّب التسجيل لطابعك المعتاد (بعد ٣ تسجيلات). من غير تغيير نغمة أو سرعة
+    if (st.dnaOn && DNA_ && an && typeof SMART !== 'undefined') { const o = SMART.dnaOffsets(DNA_, an, quran ? 2 : 3); p.body += o.body; p.mud += o.mud; p.pres += o.pres; p.air += o.air; p.deess = Math.min(1, p.deess + o.deess); }
     // تعديلات «احترافي» لها الأولوية
     Object.assign(p, st.pro || {});
     // حماية التلاوة: سقف للتنقية والتشبّع والضغط والريفيرب
@@ -1148,7 +1199,7 @@ const MODES = (() => {
     return out;
   }
 
-  return { SPACES, MASTERS, LIST, BY, CORE, resolve, autoProduce, parseCommand };
+  return { SPACES, MASTERS, LIST, BY, CORE, MICS, DISTS, setDNA, resolve, autoProduce, parseCommand };
 })();
 if (typeof module !== 'undefined') module.exports = MODES;
 
@@ -1688,6 +1739,126 @@ const VIDEO = (() => {
   return { init, open, close, _state: () => V };
 })();
 
+/* ترتيل — أدوات ذكية محلية (من غير نت ومن غير نموذج لغة): تقطيع ذكي، بصمة الصوت، مطابقة صوت مرجعي، وضغط ZIP.
+   كلها دوال نقية بتشتغل على الصوت اللي في الجهاز. مفيش ولا حاجة بتتعدّل من غير مراجعة المستخدم. */
+const SMART = (() => {
+  const db = v => 20 * Math.log10(v + 1e-9), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ---------- أجزاء الكلام والسكتات ---------- */
+  function frames(x, sr, hop) {
+    const h = Math.max(1, Math.round(sr * (hop || 0.02))), n = Math.floor(x.length / h), r = new Float32Array(n);
+    for (let f = 0; f < n; f++) { let s = 0; for (let i = 0; i < h; i++) { const v = x[f * h + i]; s += v * v; } r[f] = db(Math.sqrt(s / h)); }
+    return { r, hop: h / sr };
+  }
+  const pct = (arr, p) => { const a = Array.from(arr).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : -90; };
+  /* بيرجّع جمل الكلام [{s,e,db}] بالثواني. الفجوات الأقصر من ٠٫٢٥ ث بتتوصّل (وقفات بين الكلمات) */
+  function phrases(x, sr, an) {
+    const { r, hop } = frames(x, sr), noise = an && an.noiseDb != null ? an.noiseDb : pct(r, 0.1), speech = an && an.speechDb != null ? an.speechDb : pct(r, 0.85);
+    const thr = noise + Math.min(14, Math.max(6, (speech - noise) * 0.3)), act = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) act[i] = r[i] > thr ? 1 : 0;
+    const bridge = Math.round(0.25 / hop), minLen = Math.round(0.15 / hop), out = []; let i = 0;
+    while (i < act.length) {
+      if (!act[i]) { i++; continue; }
+      let j = i, last = i; while (j < act.length && j - last <= bridge) { if (act[j]) last = j; j++; }
+      if (last - i + 1 >= minLen) { let s = 0, c = 0; for (let k = i; k <= last; k++) if (act[k]) { s += r[k]; c++; } out.push({ s: i * hop, e: (last + 1) * hop, db: s / Math.max(1, c) }); }
+      i = last + 1;
+    }
+    return out;
+  }
+  /* سكتات طويلة بين الجمل: بنقترح تقصيرها وإبقاء "keep" ثانية سكوت */
+  function longSilences(ph, minGap, keep) {
+    minGap = minGap || 0.9; keep = keep == null ? 0.45 : keep; const out = [];
+    for (let i = 1; i < ph.length; i++) { const g0 = ph[i - 1].e, g1 = ph[i].s, gap = g1 - g0; if (gap >= minGap) out.push({ s: g0 + keep / 2, e: g1 - keep / 2, len: gap - keep, gap }); }
+    return out;
+  }
+  /* بيشيل المدى المحدد، وبيعمل فيد قصير جداً عند الوصلة (جوه السكوت) عشان مايبقاش فيه طقطقة */
+  function applyCuts(x, sr, cuts) {
+    cuts = cuts.slice().sort((a, b) => a.s - b.s); const fx = Math.round(0.01 * sr), segs = []; let pos = 0;
+    for (const c of cuts) { const a = Math.round(c.s * sr), b = Math.round(c.e * sr); if (a > pos) segs.push([pos, a]); pos = Math.max(pos, b); }
+    if (pos < x.length) segs.push([pos, x.length]);
+    let n = 0; segs.forEach(s => n += s[1] - s[0]); const out = new Float32Array(n); let o = 0;
+    segs.forEach(([a, b], k) => { out.set(x.subarray(a, b), o); const len = b - a;
+      if (k > 0) for (let i = 0; i < Math.min(fx, len); i++) out[o + i] *= i / fx;
+      if (k < segs.length - 1) for (let i = 0; i < Math.min(fx, len); i++) out[o + len - 1 - i] *= i / fx;
+      o += len; });
+    return out;
+  }
+  /* اقتراح لحظات تصلح مقاطع قصيرة للمشاركة (٢٠–٦٠ ث): بتبدأ بعد وقفة وتنتهي عند وقفة، كلام متصل وعالي */
+  function suggestClips(ph, dur, opts) {
+    opts = opts || {}; const minL = opts.min || 15, maxL = opts.max || 60, want = opts.count || 3, cand = [];
+    if (!ph.length) return [];
+    const refDb = pct(ph.map(p => p.db), 0.5);
+    for (let i = 0; i < ph.length; i++) {
+      for (let j = i; j < ph.length; j++) {
+        const s = Math.max(0, ph[i].s - 0.15), e = Math.min(dur, ph[j].e + 0.3), len = e - s; if (len > maxL) break; if (len < minL) continue;
+        let act = 0, lv = 0; for (let k = i; k <= j; k++) { act += ph[k].e - ph[k].s; lv += ph[k].db * (ph[k].e - ph[k].s); }
+        const density = act / len, level = (lv / act - refDb) / 12, lenScore = 1 - Math.abs(len - 40) / 40;
+        let longGap = 0; for (let k = i + 1; k <= j; k++) longGap = Math.max(longGap, ph[k].s - ph[k - 1].e);
+        const clean = (i === 0 || ph[i].s - ph[i - 1].e >= 0.4 ? 0.15 : 0) + (j === ph.length - 1 || ph[j + 1].s - ph[j].e >= 0.4 ? 0.15 : 0);
+        const score = density * 1.2 + clamp(level, -0.5, 0.5) + Math.max(0, lenScore) * 0.6 + clean - Math.max(0, longGap - 1.2) * 0.3;
+        cand.push({ s, e, len, score, density });
+      }
+    }
+    cand.sort((a, b) => b.score - a.score); const picked = [];
+    for (const c of cand) { if (picked.length >= want) break; if (picked.every(p => c.e <= p.s || c.s >= p.e)) picked.push(c); }
+    return picked.sort((a, b) => a.s - b.s);
+  }
+
+  /* ---------- بصمة الصوت (Voice DNA): ملف صوتي محلي بموافقة المستخدم، مش بصمة بيومترية ولا استنساخ صوت ---------- */
+  const DNA_KEYS = ['lowDb', 'mudDb', 'presDb', 'sibDb', 'airDb', 'snr', 'lra', 'speechDb'];
+  function dnaFrom(an, f0) {
+    const d = { n: 1, v: 1 }; DNA_KEYS.forEach(k => { d[k] = an && isFinite(an[k]) ? an[k] : null; });
+    d.f0 = f0 && f0.p50 ? { p10: f0.p10, p50: f0.p50, p90: f0.p90 } : null; return d;
+  }
+  function dnaMerge(old, cur) {
+    if (!old) return cur; const n = Math.min(old.n, 19), out = { n: old.n + 1, v: 1 };
+    DNA_KEYS.forEach(k => { out[k] = old[k] == null ? cur[k] : cur[k] == null ? old[k] : (old[k] * n + cur[k]) / (n + 1); });
+    out.f0 = old.f0 && cur.f0 ? { p10: (old.f0.p10 * n + cur.f0.p10) / (n + 1), p50: (old.f0.p50 * n + cur.f0.p50) / (n + 1), p90: (old.f0.p90 * n + cur.f0.p90) / (n + 1) } : (cur.f0 || old.f0); return out;
+  }
+  /* تعديلات بتخلّي التسجيل الحالي أقرب لطابعك المعتاد. من غير ما تغيّر نغمة أو سرعة. بتحتاج ٣ تسجيلات على الأقل */
+  function dnaOffsets(d, an, cap) {
+    const o = { body: 0, mud: 0, pres: 0, air: 0, deess: 0 }; if (!d || d.n < 3 || !an) return o; cap = cap || 3;
+    const dz = (a, b, k) => (a == null || b == null || !isFinite(a) || !isFinite(b) || Math.abs(a - b) < 1.5) ? 0 : clamp((a - b) * k, -cap, cap);
+    o.body = dz(d.lowDb, an.lowDb, 0.5); o.mud = dz(d.mudDb, an.mudDb, 0.5); o.pres = dz(d.presDb, an.presDb, 0.5); o.air = dz(d.airDb, an.airDb, 0.4);
+    if (d.sibDb != null && an.sibDb != null && an.sibDb - d.sibDb > 2) o.deess = clamp((an.sibDb - d.sibDb) * 0.03, 0, 0.2);
+    return o;
+  }
+
+  /* ---------- مطابقة صوت مرجعي: توازن النغمة والديناميكية بس. مش بتقلّد هوية متكلم ومش بتطابق المساحة ---------- */
+  function matchReference(ref, usr, base) {
+    const g = (k, f) => (ref[k] == null || usr[k] == null || !isFinite(ref[k]) || !isFinite(usr[k])) ? null : clamp((ref[k] - usr[k]) * f, -8, 8);
+    const pro = {}, put = (k, v) => { if (v != null) pro[k] = +v.toFixed(1); };
+    put('body', g('lowDb', 0.8)); put('mud', g('mudDb', 0.7)); put('pres', g('presDb', 0.7)); put('air', g('airDb', 0.6));
+    if (ref.lra != null && usr.lra != null && isFinite(ref.lra) && isFinite(usr.lra)) {
+      const d = usr.lra - ref.lra; // لو المرجع أهدى ديناميكياً بنزوّد الضغط، ولو أوسع بنخففه
+      pro.ratio = +clamp((base && base.ratio ? base.ratio : 2) + d * 0.12, 1.2, 3.5).toFixed(2); pro.gr = +clamp((base && base.gr ? base.gr : 3) + d * 0.4, 0.5, 6).toFixed(1);
+    }
+    return { pro, target: ref.lufs != null && isFinite(ref.lufs) ? ref.lufs : null };
+  }
+
+  /* ---------- ZIP بدون ضغط (store) لتصدير الستيمز في ملف واحد ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) { // files: [{name, data: Uint8Array}]
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    for (const f of files) {
+      const nm = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, 0, true); h.setUint16(12, 0x21, true);
+      h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), nm, f.data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true);
+      c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+      cen.push(new Uint8Array(c.buffer), nm); off += 30 + nm.length + f.data.length;
+    }
+    let cl = 0; cen.forEach(p => cl += p.length); const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cl, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/zip' });
+  }
+
+  return { frames, phrases, longSilences, applyCuts, suggestClips, dnaFrom, dnaMerge, dnaOffsets, matchReference, zip, crc32 };
+})();
+if (typeof module !== 'undefined') module.exports = SMART;
+
 </script>
 <script>
 (() => {
@@ -2103,7 +2274,7 @@ const VIDEO = (() => {
     if (leg) { const k = Object.keys(PRESETS).find(k => JSON.stringify(legacyParams(k, P.kind)) === JSON.stringify(P.legacyP)); $('#modeName').textContent = k ? PRESETS[k].name + ' (كلاسيك)' : 'إعدادات كلاسيكية'; $('#modeDesc').textContent = 'المحرك القديم بإعداداتك المحفوظة'; $('#intRow').hidden = true; }
     else { const m = curMode(); $('#modeName').textContent = m.ar; $('#modeDesc').textContent = m.desc + (m.v.creativeDegrade ? ' — تأثير مقصود' : ''); $('#intRow').hidden = false; $('#intensity').value = P.st.intensity; $('#intOut').textContent = arNum(Math.round(P.st.intensity * 100)) + '٪'; }
     $('#favBtn').classList.toggle('on', !leg && prefs.fav.includes(P.st.mode)); $('#favBtn').hidden = leg;
-    renderFindings(); renderCreative(); renderPro(); renderMix(); markBubs();
+    renderFindings(); renderCreative(); renderPro(); renderMix(); smRender(); markBubs();
     $('#mixCard').hidden = P.kind === 'quran';
   }
   function renderFindings() {
@@ -2176,28 +2347,38 @@ const VIDEO = (() => {
       if (!isVoice) {
         h += `<div class="sMore" ${open === id ? '' : 'hidden'}>`
           + `<div class="sRow"><label>ميل (يمين/شمال)</label><input type="range" data-f="pan" min="-1" max="1" step="0.1" value="${t.pan || 0}"><output>${t.pan ? (t.pan > 0 ? 'يمين ' : 'شمال ') + arNum(Math.abs(Math.round(t.pan * 100))) : 'نص'}</output></div>`
-          + `<div class="sRow"><label>يبدأ عند</label><input type="range" data-f="start" min="0" max="${Math.max(1, Math.floor(S.cur.dur))}" step="0.1" value="${t.start || 0}"><output>${arNum((t.start || 0).toFixed(1))} ث</output></div>`
+          + (t.clips && t.clips.length > 1 ? t.clips.map((c, k) => `<div class="sRow" data-c="${c.id}"><label>مقطع ${arNum(k + 1)} يبدأ عند</label><input type="range" data-cf="start" min="0" max="${Math.max(1, Math.floor(S.cur.dur))}" step="0.1" value="${c.start}"><output>${arNum(c.start.toFixed(1))} ث</output><button class="mb" data-act="rmclip" data-c="${c.id}" aria-label="شيل المقطع">✕</button></div>`).join('') : `<div class="sRow"><label>يبدأ عند</label><input type="range" data-f="start" min="0" max="${Math.max(1, Math.floor(S.cur.dur))}" step="0.1" value="${t.clips && t.clips[0] ? t.clips[0].start : (t.start || 0)}"><output>${arNum((t.start || 0).toFixed(1))} ث</output></div>`)
           + `<div class="sRow"><label>فيد دخول</label><input type="range" data-f="fadeIn" min="0" max="8" step="0.5" value="${t.fadeIn || 0}"><output>${arNum((t.fadeIn || 0).toFixed(1))} ث</output></div>`
           + `<div class="sRow"><label>فيد خروج</label><input type="range" data-f="fadeOut" min="0" max="8" step="0.5" value="${t.fadeOut || 0}"><output>${arNum((t.fadeOut || 0).toFixed(1))} ث</output></div>`
-          + `<label class="chk small"><input type="checkbox" data-f="loop" ${t.loop ? 'checked' : ''}><span>كرّر المسار لحد آخر التسجيل</span></label>`
+          + (t.clips ? '' : `<label class="chk small"><input type="checkbox" data-f="loop" ${t.loop ? 'checked' : ''}><span>كرّر المسار لحد آخر التسجيل</span></label>`)
           + `<label class="chk small"><input type="checkbox" data-f="duck" ${t.duck ? 'checked' : ''}><span>خفّضه تحت كلامي (داكينج)</span></label>`
           + (t.duck ? `<div class="sRow"><label>قوة التخفيض</label><input type="range" data-f="duckDepth" min="0" max="24" step="1" value="${t.duckDepth == null ? 12 : t.duckDepth}"><output>${arNum(t.duckDepth == null ? 12 : t.duckDepth)} dB</output></div>` : '')
-          + `<button class="gbtn sm" data-act="rm">شيل المسار</button></div>`;
+          + `<div class="btnRow"><button class="gbtn sm" data-act="split">✂ قصّ عند المؤشر</button><button class="gbtn sm" data-act="rm">شيل المسار</button></div></div>`;
       }
       return h + '</div>';
     };
     L.innerHTML = strip('voice', 'صوتك', Object.assign({ gainDb: 0 }, m.voice), true) + m.tracks.map(t => strip(t.id, t.name, t, false)).join('');
   }
-  async function mixOpts() {
+  async function trackData(t) {
+    S.trkData = S.trkData || {}; const k = t.assetId + '@' + S.cur.sr;
+    if (!S.trkData[k]) { const d = await DB.get('assetData', t.assetId); if (!d) return null; const dec = await decodeFile(new File([d.blob], 't')); S.trkData[k] = dec.sr === S.cur.sr ? dec.data : resample(dec.data, dec.sr, S.cur.sr); }
+    if (!t.dur) t.dur = S.trkData[k].length / S.cur.sr; return S.trkData[k];
+  }
+  /* only: undefined = المكس العادي (كتم/انفراد)، 'voice' = صوتك بس، أو id مسار = المسار ده لوحده (للستيمز) */
+  async function mixOpts(only) {
     const P = S.proj, m = P.mix, none = { tracks: [], voiceGainDb: 0, voiceMute: false }; if (!m || P.kind === 'quran') return none;
-    const anySolo = m.voice.solo || m.tracks.some(t => t.solo), tracks = [];
-    S.trkData = S.trkData || {};
+    const anySolo = m.voice.solo || m.tracks.some(t => t.solo), tracks = [], sr = S.cur.sr;
     for (const t of m.tracks) {
-      t.missing = false; if (t.mute || (anySolo && !t.solo)) continue;
-      const k = t.assetId + '@' + S.cur.sr;
-      if (!S.trkData[k]) { const d = await DB.get('assetData', t.assetId); if (!d) { t.missing = true; continue; } const dec = await decodeFile(new File([d.blob], 't')); S.trkData[k] = dec.sr === S.cur.sr ? dec.data : resample(dec.data, dec.sr, S.cur.sr); }
-      tracks.push({ data: S.trkData[k], gainDb: t.gainDb, pan: t.pan || 0, start: t.start || 0, loop: !!t.loop, fadeIn: t.fadeIn || 0, fadeOut: t.fadeOut || 0, duck: t.duck ? { depth: t.duckDepth } : null });
+      t.missing = false;
+      if (only === undefined) { if (t.mute || (anySolo && !t.solo)) continue; } else if (only !== t.id) continue;
+      const d = await trackData(t); if (!d) { t.missing = true; continue; }
+      const clips = t.clips && t.clips.length ? t.clips : [{ start: t.start || 0, in: 0, dur: null }];
+      for (const c of clips) {
+        const a0 = Math.round((c.in || 0) * sr), a1 = c.dur ? Math.min(d.length, a0 + Math.round(c.dur * sr)) : d.length; if (a1 <= a0) continue;
+        tracks.push({ data: d.subarray(a0, a1), gainDb: t.gainDb, pan: t.pan || 0, start: c.start || 0, loop: !t.clips && !!t.loop, fadeIn: t.fadeIn || 0, fadeOut: t.fadeOut || 0, duck: t.duck ? { depth: t.duckDepth } : null });
+      }
     }
+    if (only !== undefined) return { tracks, voiceGainDb: m.voice.gainDb || 0, voiceMute: only !== 'voice' };
     return { tracks, voiceGainDb: m.voice.gainDb || 0, voiceMute: !!(m.voice.mute || (anySolo && !m.voice.solo)) };
   }
 
@@ -2391,6 +2572,7 @@ const VIDEO = (() => {
   function canM4A() { try { return window.MediaRecorder && MediaRecorder.isTypeSupported && (MediaRecorder.isTypeSupported('audio/mp4') || MediaRecorder.isTypeSupported('audio/mp4;codecs=mp4a.40.2')); } catch (e) { return false; } }
   function openExport() {
     if (!S.processed) return; $('#exp').hidden = false; requestAnimationFrame(() => $('#exp').classList.add('show'));
+    { const st = S.proj.kind === 'speech' && S.proj.mix && S.proj.mix.tracks.length && !S.processed.report.legacy; $('#exStems').hidden = $('#exStemsNote').hidden = !st; }
     $('#exM4A').disabled = !canM4A(); $('#exM4ANote').textContent = canM4A() ? 'التحويل بياخد وقت قد مدة التسجيل لأنه بيتعمل على الجهاز' : 'الجهاز ده مش بيدعم ترميز M4A من المتصفح — استخدم WAV';
     $('#exProf').innerHTML = (S.processed.report.legacy ? '<option value="">زي ما هو (كلاسيك)</option>' : '') + Object.entries(MODES.MASTERS).map(([k, v]) => `<option value="${k}" ${k === S.processed.report.profile ? 'selected' : ''}>${v.ar}${v.lufs != null ? ' · ' + v.lufs + ' LUFS' : ''}</option>`).join('');
     updExport();
@@ -2470,12 +2652,20 @@ const VIDEO = (() => {
   }
 
   /* ================= الخلفية الصوتية (مشاريع الكلام) ================= */
+  async function splitTrack(t) {
+    const d = await trackData(t); if (!d) { toast('ملف المسار مش موجود'); return; }
+    const T = curPos() - S.proj.edits.trimS, clips = t.clips || [{ id: 'c' + Date.now(), start: t.start || 0, in: 0, dur: t.dur }];
+    const c = clips.find(x => T > x.start + 0.15 && T < x.start + x.dur - 0.15);
+    if (!c) { toast('حط المؤشر جوه المسار (اضغط على الموجة)'); return; }
+    const k = T - c.start, c2 = { id: 'c' + Date.now() + 'b', start: T, in: c.in + k, dur: c.dur - k }; c.dur = k; clips.push(c2); clips.sort((x, y) => x.start - y.start); t.clips = clips; t.loop = false;
+    haptic(); renderMix(); commit();
+  }
   async function addTrack(file) {
     if (S.proj.mix.tracks.length >= MAX_TRACKS) { toast('وصلت للحد الأقصى (٨ مسارات)'); return; }
     try {
       const dec = await decodeFile(file); if (!dec.data.length) throw 0;
       const id = 'a' + Date.now(); await DB.put('assetData', { id, blob: file }); await DB.put('assets', { id, name: file.name.replace(/\.[^.]+$/, ''), type: 'audio', mime: file.type, size: file.size, date: Date.now() });
-      S.proj.mix.tracks.push({ id: 'k' + Date.now(), assetId: id, name: file.name.replace(/\.[^.]+$/, '').slice(0, 40), gainDb: -18, pan: 0, mute: false, solo: false, duck: true, duckDepth: 12, start: 0, loop: true, fadeIn: 0.5, fadeOut: 1.5 });
+      S.proj.mix.tracks.push({ id: 'k' + Date.now(), assetId: id, dur: dec.data.length / dec.sr, name: file.name.replace(/\.[^.]+$/, '').slice(0, 40), gainDb: -18, pan: 0, mute: false, solo: false, duck: true, duckDepth: 12, start: 0, loop: true, fadeIn: 0.5, fadeOut: 1.5 });
       S.mixOpen = S.proj.mix.tracks[S.proj.mix.tracks.length - 1].id; renderMix(); commit();
     } catch (e) { toast('الملف ده مش بيتفك، جرّب ملف تاني'); }
   }
@@ -2507,6 +2697,112 @@ const VIDEO = (() => {
     }
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; // حماية للأذن
     tail.connect(lim); lim.connect(c.destination); S.mon = { inG, out: lim }; monNote();
+  }
+
+
+  /* ================= نص القراءة (تلاوة وكلام) ================= */
+  function prompterSet() {
+    const q = prefs.kind === 'quran', t = $('#prompter');
+    t.placeholder = q ? 'نص للقراءة أثناء التسجيل. الصق من مصدر موثّق انت واثق فيه، أو حمّله من ملف.' : 'نص للقراءة أثناء التسجيل (اختياري)';
+    t.value = store.get('t_prom_' + prefs.kind, '') || '';
+    $('#prNote').textContent = q ? 'التطبيق مابيولّدش ولا بيصحّح آيات. اللي بتضيفه انت هو اللي بيظهر.' : '';
+  }
+
+  /* ================= أدوات ذكية ================= */
+  S.sm = {};
+  const fmt1 = s => arNum(s.toFixed(1)) + ' ث';
+  function smRender() {
+    const q = S.proj.kind === 'quran', key = S.cur.id + q;
+    $('#smCutBtns').hidden = q;
+    $('#smCutNote').textContent = q ? 'التقطيع الذكي مش متاح للتلاوة. القص يدوي بس، عشان ماتتقصّش كلمة ولا نَفَس ولا وقفة.' : 'بيقترح بس، وانت اللي بتراجع وتوافق. أي تغيير بيتحفظ في نسخة جديدة والأصل زي ما هو.';
+    if (S.smKey !== key) { S.smKey = key; $('#smRes').innerHTML = ''; S.sm = {}; $('#refRes').innerHTML = ''; }
+    dnaRender(); micRender(); refRender();
+  }
+  function pvPlay(s, e) {
+    if (S.pv) { try { S.pv.onended = null; S.pv.stop(); } catch (x) { } S.pv = null; return; }
+    stopPlay(); const c = ctx(), sr = S.cur.sr, a = Math.max(0, Math.round(s * sr)), b = Math.min(S.cur.data.length, Math.round(e * sr));
+    const so = c.createBufferSource(); so.buffer = makeBuf([S.cur.data.subarray(a, b)], sr); so.connect(c.destination); so.onended = () => { S.pv = null; }; so.start(); S.pv = so;
+  }
+  async function smRun(kind) {
+    const x = S.cur.data, sr = S.cur.sr; $('#overlay').hidden = false; setProg('بنحلل الكلام…', 0.4); await new Promise(r => setTimeout(r, 30));
+    const ph = SMART.phrases(x, sr, S.an); $('#overlay').hidden = true; const R = $('#smRes');
+    if (kind === 'clips') {
+      S.sm.clips = SMART.suggestClips(ph, S.cur.dur);
+      R.innerHTML = S.sm.clips.length ? S.sm.clips.map((c, i) => `<div class="smItem"><b>مقطع ${arNum(i + 1)} · ${fmtDur(c.s)} ← ${fmtDur(c.e)} (${fmt1(c.len)})</b><button class="gbtn sm" data-pv="${c.s},${c.e}">▶</button><button class="gbtn sm" data-cx="${i}">تسجيل جديد</button></div>`).join('') + '<p class="tip2">بتبدأ بعد وقفة وتنتهي عند وقفة، وكلام متصل. راجعها بالسمع قبل ما تشاركها.</p>' : '<p class="tip2">مفيش لحظات مناسبة. محتاج كلام متصل لمدة ١٥ ثانية على الأقل.</p>';
+    } else {
+      S.sm.cuts = SMART.longSilences(ph); const tot = S.sm.cuts.reduce((q, c) => q + c.len, 0);
+      R.innerHTML = S.sm.cuts.length ? `<p class="tip2">لقينا ${arNum(S.sm.cuts.length)} سكتة طويلة، توفير حوالي ${fmt1(tot)}. بنسيب نص ثانية سكوت طبيعي. اشطب اللي مش عايزه.</p>` + S.sm.cuts.map((c, i) => `<div class="smItem"><input type="checkbox" data-ck="${i}" checked><b>${fmtDur(c.s)} ← ${fmtDur(c.e)} · هيتشال ${fmt1(c.len)}</b><button class="gbtn sm" data-pv="${Math.max(0, c.s - 1.2)},${c.e + 1.2}">▶</button></div>`).join('') + '<button class="gbtn warm wide" id="smApply">طبّق في نسخة جديدة</button>' : '<p class="tip2">مفيش سكتات طويلة تستاهل القص.</p>';
+    }
+  }
+  async function deriveTake(out, suffix, mapT, keepMark) {
+    const sr = S.cur.sr, newDur = out.length / sr, m = Object.assign({}, await DB.get('meta', S.cur.id)), id = 't' + Date.now(), ed = Object.assign({}, S.proj.edits);
+    ed.trimS = mapT(ed.trimS || 0); ed.trimE = Math.min(newDur, mapT(ed.trimE == null ? S.cur.dur : ed.trimE)); ed.markers = marks().filter(k => keepMark(k.t)).map(k => ({ id: k.id, t: mapT(k.t) }));
+    Object.assign(m, { id, name: S.cur.name + suffix, date: Date.now(), dur: newDur, an: null, kind: S.proj.kind, edits: ed, mix: S.proj.mix });
+    if (S.proj.engine === 'v2') { m.engine = 'v2'; m.st = S.proj.st; }
+    await DB.put('audio', { id, data: out }); await DB.put('meta', m); await openTake(id, true);
+  }
+  async function smApply() {
+    const chosen = [...document.querySelectorAll('#smRes [data-ck]')].filter(c => c.checked).map(c => S.sm.cuts[+c.dataset.ck]); if (!chosen.length) { toast('اختار سكتة واحدة على الأقل'); return; }
+    try {
+      const out = SMART.applyCuts(S.cur.data, S.cur.sr, chosen), gone = t => chosen.reduce((q, c) => q + (t >= c.e ? c.e - c.s : t > c.s ? t - c.s : 0), 0);
+      await deriveTake(out, ' — من غير سكتات طويلة', t => Math.max(0, t - gone(t)), () => true); toast('اتعملت نسخة جديدة. الأصل زي ما هو');
+    } catch (e) { toast('مقدرناش نحفظ النسخة — ممكن المساحة خلصت', 4000); }
+  }
+  async function smExtract(i) {
+    const c = S.sm.clips[i]; if (!c) return; const sr = S.cur.sr, d = S.cur.data.slice(Math.round(c.s * sr), Math.round(c.e * sr));
+    await saveNewTake(d, sr, S.cur.name + ' (مقطع ' + arNum(i + 1) + ')', S.proj.kind, true); toast('اتحفظ المقطع كتسجيل جديد في «تسجيلاتي»'); refreshTakes && refreshTakes();
+  }
+  /* بصمة الصوت */
+  const dnaGet = () => store.get('t_dna', null);
+  function dnaRender() {
+    const d = dnaGet(), f = d && d.f0;
+    $('#dnaSum').textContent = d ? `اتبنت من ${arNum(d.n)} تسجيل` + (f ? ` · طبقة صوتك تقريباً ${arNum(Math.round(f.p10))}–${arNum(Math.round(f.p90))} هرتز (الوسيط ${arNum(Math.round(f.p50))})` : '') + (d.n < 3 ? ' · محتاجة ٣ تسجيلات على الأقل عشان تخصّص المعالجة' : '') : 'لسه ماعملتش بصمة. أضف تسجيلاتك الواضحة (٣ على الأقل).';
+    $('#dnaOn').checked = !!S.proj.st.dnaOn; $('#dnaOn').disabled = !d || d.n < 3 || S.proj.engine !== 'v2';
+  }
+  async function dnaAdd() {
+    const d0 = dnaGet(), ids = (d0 && d0.ids) || []; if (!S.an) return;
+    if (ids.includes(S.cur.id)) { toast('التسجيل ده متضاف قبل كده'); return; }
+    $('#overlay').hidden = false; setProg('بنحلل طبقة صوتك…', 0.3); await new Promise(r => setTimeout(r, 30));
+    const r = region(), x = r.subarray(0, Math.min(r.length, S.cur.sr * 40)); let f0 = null;
+    try { const tr = await DSP.pitchTrack(x, S.cur.sr), v = Array.from(tr.f0).filter(q => q > 0).sort((p, q) => p - q); if (v.length > 20) f0 = { p10: v[Math.floor(v.length * 0.1)], p50: v[Math.floor(v.length * 0.5)], p90: v[Math.floor(v.length * 0.9)] }; } catch (e) { }
+    $('#overlay').hidden = true;
+    const d = SMART.dnaMerge(d0, SMART.dnaFrom(S.an, f0)); d.ids = ids.concat(S.cur.id).slice(-50); store.set('t_dna', d); MODES.setDNA(d); dnaRender(); toast(d.n >= 3 ? 'البصمة جاهزة، فعّل «خصّص المعالجة»' : `اتضاف (${arNum(d.n)} من ٣)`);
+  }
+  /* مطابقة صوت مرجعي */
+  async function refLoad(file) {
+    if (S.proj.engine !== 'v2') { toast('اعمل المعالجة الآمنة بالمحرك الجديد الأول'); return; }
+    try {
+      $('#overlay').hidden = false; setProg('بنحلل الصوت المرجعي…', 0.3); await new Promise(r => setTimeout(r, 30));
+      const dec = await decodeFile(file), anRef = await DSP2.analyze(dec.data.subarray(0, Math.min(dec.data.length, dec.sr * 120)), dec.sr); $('#overlay').hidden = true;
+      S.sm.ref = SMART.matchReference(anRef, S.an, MODES.resolve(S.proj.st, S.an)); S.sm.ref.name = file.name; refRender();
+    } catch (e) { $('#overlay').hidden = true; toast('الملف ده مش بيتفك، جرّب ملف تاني'); }
+  }
+  const REFN = { body: 'الجسم (القاع)', mud: 'الغُنّة (الوسط التحتاني)', pres: 'الوضوح', air: 'اللمعة', ratio: 'نسبة الضغط', gr: 'قوة الضغط' };
+  function refRender() {
+    const r = S.sm.ref, R = $('#refRes'); if (!r) { R.innerHTML = ''; return; }
+    const rows = Object.entries(r.pro).map(([k, v]) => `<div>${REFN[k]}: <b>${arNum(v)}${k === 'ratio' ? ' : ١' : ' dB'}</b></div>`).join('');
+    R.innerHTML = `<div class="refList"><b>${esc(r.name)}</b>${rows}${r.target != null ? `<div>علو صوت المرجع تقريباً ${arNum(r.target.toFixed(1))} LUFS (علو صوتك النهائي بيحدده بروفايل الإخراج)</div>` : ''}</div><div class="btnRow"><button class="gbtn warm sm" id="refApply">جرّبه</button><button class="gbtn sm" id="refClear">رجّع الأصل</button></div>`;
+  }
+  /* ميكروفون ومسافة */
+  function micRender() {
+    const st = S.proj.st, ch = (arr, cur, attr) => arr.map(([id, ar]) => `<button class="chip ${cur === id || (!cur && !id) ? 'on' : ''}" data-${attr}="${id}">${ar}</button>`).join('');
+    $('#micChips').innerHTML = ch([['', 'بدون'], ...Object.entries(MODES.MICS).map(([k, v]) => [k, v.ar])], st.mic || '', 'mic');
+    $('#distChips').innerHTML = ch([['', 'عادي'], ...Object.entries(MODES.DISTS).map(([k, v]) => [k, v.ar])], st.dist || '', 'dist');
+  }
+  /* ستيمز */
+  async function exportStems() {
+    const m = S.proj.mix; if (!m.tracks.length || !S.s1) return;
+    try {
+      $('#overlay').hidden = false; const sr = S.cur.sr, items = [{ name: 'صوتك', only: 'voice' }].concat(m.tracks.map(t => ({ name: t.name, only: t.id }))), outs = [];
+      for (let i = 0; i < items.length; i++) {
+        setProg(`بنجهّز «${items[i].name}» (${arNum(i + 1)} من ${arNum(items.length)})…`, i / items.length);
+        outs.push(await ENGINE.stage2(S.s1, sr, Object.assign({}, S.lastP), S.an, S.proj.edits, Object.assign({ master: 'studio' }, await mixOpts(items[i].only))));
+      }
+      const n = Math.max(...outs.map(o => o.chans[0].length)), safe = s => s.replace(/[\\/:*?"<>|]/g, '').trim() || 'مسار';
+      const files = outs.map((o, i) => ({ name: `${String(i + 1).padStart(2, '0')}-${safe(items[i].name)}.wav`, data: new Uint8Array(encodeWav24(o.chans.map(c => { if (c.length === n) return c; const z = new Float32Array(n); z.set(c); return z; }), o.sr)) }));
+      const base = ($('#takeName').value || 'تسجيل').replace(/[\\/:*?"<>|]/g, '');
+      $('#overlay').hidden = true; await shareOrDownload(new File([SMART.zip(files)], base + '-stems.zip', { type: 'application/zip' }));
+    } catch (e) { $('#overlay').hidden = true; toast('التصدير ماكملش: ' + (e.message || e)); }
   }
 
   /* ================= علامات + إعادة تسجيل جزء (Punch & Roll) ================= */
@@ -2607,8 +2903,9 @@ const VIDEO = (() => {
   async function init() {
     $('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b && !b.disabled) setTab(b.dataset.tab); });
     $$('#kindSeg button').forEach(b => b.classList.toggle('on', b.dataset.kind === prefs.kind));
-    $('#kindSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || S.rec) return; prefs.kind = b.dataset.kind; savePrefs(); $$('#kindSeg button').forEach(x => x.classList.toggle('on', x === b)); $('#prompter').hidden = prefs.kind !== 'speech'; });
-    $('#prompter').hidden = prefs.kind !== 'speech';
+    $('#kindSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || S.rec) return; prefs.kind = b.dataset.kind; savePrefs(); $$('#kindSeg button').forEach(x => x.classList.toggle('on', x === b)); prompterSet(); });
+    prompterSet(); $('#prIn').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { $('#prompter').value = (await f.text()).slice(0, 200000); store.set('t_prom_' + prefs.kind, $('#prompter').value); } e.target.value = ''; });
+    $('#prompter').addEventListener('input', () => store.set('t_prom_' + prefs.kind, $('#prompter').value));
     $('#recBtn').addEventListener('click', () => S.rec ? stopRec() : startRec());
     $('#pauseBtn').addEventListener('click', togglePause); $('#flagBtn').addEventListener('click', flagWhileRecording);
     $('#monSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.monMode = b.dataset.m; $$('#monSeg button').forEach(x => x.classList.toggle('on', x === b)); S.rec ? monStart() : monNote(); });
@@ -2680,10 +2977,32 @@ const VIDEO = (() => {
     $('#sigBtn').addEventListener('click', saveSignature);
     $('#askBtn').addEventListener('click', askProducer); $('#askIn').addEventListener('keydown', e => { if (e.key === 'Enter') askProducer(); });
     $('#askRes').addEventListener('click', e => { if (e.target.id === 'askApply') applyAsk(); });
+    $('#smTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#smTabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.smPane').forEach(p => p.hidden = p.id !== 'sm-' + b.dataset.p); });
+    $('#smClips').addEventListener('click', () => smRun('clips')); $('#smSil').addEventListener('click', () => smRun('sil'));
+    $('#smRes').addEventListener('click', e => {
+      const pv = e.target.closest('[data-pv]'); if (pv) { const [s, en] = pv.dataset.pv.split(',').map(Number); pvPlay(s, en); return; }
+      const cx = e.target.closest('[data-cx]'); if (cx) { smExtract(+cx.dataset.cx); return; }
+      if (e.target.id === 'smApply') smApply();
+    });
+    $('#dnaAdd').addEventListener('click', dnaAdd);
+    $('#dnaClear').addEventListener('click', async () => { if (!dnaGet()) return; if (!(await confirmBox('تمسح بصمة صوتك من الجهاز؟', 'امسح', 'لأ'))) return; store.set('t_dna', null); MODES.setDNA(null); S.proj.st.dnaOn = false; dnaRender(); commit(); });
+    $('#dnaOn').addEventListener('change', e => { S.proj.st.dnaOn = e.target.checked; commit(); });
+    $('#refIn').addEventListener('change', e => { if (e.target.files[0]) refLoad(e.target.files[0]); e.target.value = ''; });
+    $('#refRes').addEventListener('click', e => {
+      if (e.target.id === 'refApply' && S.sm.ref) { S.proj.st.pro = Object.assign({}, S.proj.st.pro, S.sm.ref.pro); commit(); renderEditor(); toast('اتطبّق. تقدر تتراجع بزرار ↶'); }
+      if (e.target.id === 'refClear') { const p = Object.assign({}, S.proj.st.pro); Object.keys(REFN).forEach(k => delete p[k]); S.proj.st.pro = p; commit(); renderEditor(); }
+    });
+    $('#micChips').addEventListener('click', e => { const b = e.target.closest('[data-mic]'); if (!b) return; S.proj.st.mic = b.dataset.mic || null; micRender(); commit(); });
+    $('#distChips').addEventListener('click', e => { const b = e.target.closest('[data-dist]'); if (!b) return; S.proj.st.dist = b.dataset.dist || null; micRender(); commit(); });
+    $('#exStems').addEventListener('click', exportStems);
+    try { MODES.setDNA(dnaGet()); } catch (e) { }
     $('#mixIn').addEventListener('change', e => { if (e.target.files[0]) addTrack(e.target.files[0]); e.target.value = ''; });
     const mixFind = id => id === 'voice' ? S.proj.mix.voice : S.proj.mix.tracks.find(t => t.id === id);
     $('#mixList').addEventListener('input', e => {
+      const cf = e.target.dataset.cf, row0 = e.target.closest('.strip');
+      if (cf && row0) { const t0 = mixFind(row0.dataset.t), cid = e.target.closest('[data-c]').dataset.c, c = t0 && t0.clips.find(x => x.id === cid); if (c) { c.start = +e.target.value; e.target.parentElement.querySelector('output').textContent = arNum(c.start.toFixed(1)) + ' ث'; commit(); } return; }
       const f = e.target.dataset.f, row = e.target.closest('.strip'); if (!f || !row) return; const t = mixFind(row.dataset.t); if (!t) return;
+      if (f === 'start' && t.clips && t.clips[0]) t.clips[0].start = +e.target.value;
       const v = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; t[f] = v;
       const o = e.target.parentElement.querySelector('output');
       if (o) o.textContent = f === 'gainDb' ? fdb(v) : f === 'pan' ? (v ? (v > 0 ? 'يمين ' : 'شمال ') + arNum(Math.abs(Math.round(v * 100))) : 'نص') : f === 'duckDepth' ? arNum(v) + ' dB' : arNum(v.toFixed(1)) + ' ث';
@@ -2695,6 +3014,8 @@ const VIDEO = (() => {
         case 'mute': t.mute = !t.mute; renderMix(); commit(); break;
         case 'solo': t.solo = !t.solo; renderMix(); commit(); break;
         case 'more': S.mixOpen = S.mixOpen === id ? null : id; renderMix(); break;
+        case 'split': splitTrack(t); break;
+        case 'rmclip': t.clips = t.clips.filter(c => c.id !== b.dataset.c); if (!t.clips.length) t.clips = null; renderMix(); commit(); break;
         case 'rm': S.proj.mix.tracks = S.proj.mix.tracks.filter(x => x.id !== id); S.mixOpen = null; renderMix(); commit(); break;
       }
     });

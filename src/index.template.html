@@ -169,6 +169,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bor
 .sRow{display:flex;align-items:center;gap:10px;margin-top:6px}.sRow label{flex:none;width:92px;font-size:12.5px;color:var(--mut)}.sRow input[type=range]{flex:1;min-width:0}.sRow output{flex:none;width:56px;direction:ltr;unicode-bidi:isolate;text-align:end;font-size:12.5px;color:var(--mut)}
 .sMore{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08)}.sMore[hidden]{display:none}.sMore .chk{margin-top:6px}.sMore .gbtn{margin-top:8px}
 .miss{color:var(--red);font-size:12.5px}
+#smartCard{padding:0}#smartCard>summary{list-style:none;cursor:pointer;padding:16px 18px;font-weight:700;font-size:16px;display:flex;justify-content:space-between;align-items:center}#smartCard>summary::-webkit-details-marker{display:none}#smartCard>summary::after{content:"▾";opacity:.6;transition:transform .3s}#smartCard[open]>summary::after{transform:rotate(180deg)}
+#smartCard .smTabs,#smartCard .smPane{padding:0 16px 14px}#smartCard .smTabs{flex-wrap:wrap;overflow:visible}.smPane[hidden]{display:none}.lblS{display:block;color:var(--mut);margin:8px 0 4px}
+.smItem{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:8px;border-radius:16px;background:rgba(255,255,255,.06);font-size:13.5px}.smItem b{flex:1;min-width:0}.smItem .gbtn{flex:none}.smItem input[type=checkbox]{flex:none}
+.dnaSum{padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06);font-size:13.5px;margin-bottom:8px;color:var(--mut)}
+.refList{margin:8px 0;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06);font-size:13.5px;line-height:1.9}
+.exStems{margin-top:8px}
+.prLoad{display:flex;align-items:center;gap:10px;margin:6px 0}.prLoad small{color:var(--mut);font-size:12px;line-height:1.5}
 #flagBtn{position:absolute;inset-inline-end:calc(50% + 66px)}
 .pnRange{display:flex;gap:10px;margin:8px 0}.pnRange>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:18px;background:rgba(255,255,255,.06)}.pnRange small{color:var(--mut)}.pnRange b{font-size:20px}
 .pnStat{min-height:22px;text-align:center;margin:8px 0;color:var(--mut);font-size:14px}.pnStat.rec{color:var(--red)}
@@ -289,7 +296,8 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
     </div>
     <div class="glass panel rec-panel">
       <div class="seg" id="kindSeg"><button data-kind="quran">تلاوة</button><button data-kind="speech">كلام وبودكاست</button></div>
-      <textarea id="prompter" class="prompter" placeholder="نص للقراءة أثناء التسجيل (اختياري)" hidden></textarea>
+      <textarea id="prompter" class="prompter" placeholder="نص للقراءة أثناء التسجيل (اختياري)"></textarea>
+      <div class="prLoad"><label class="gbtn sm" id="prFile">تحميل نص من ملف<input type="file" id="prIn" accept=".txt,text/plain" hidden></label><small id="prNote"></small></div>
       <canvas id="liveWave"></canvas>
       <div class="timer" id="timer">٠٠:٠٠</div>
       <div class="meter"><div id="meterFill"></div></div>
@@ -376,6 +384,31 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
       <label class="gbtn sm wide" id="mixAddLbl">+ إضافة مسار صوتي<input type="file" id="mixIn" accept="audio/*" hidden></label>
       <p class="tip2" id="mixNote"></p>
     </div>
+    <details class="glass panel" id="smartCard">
+      <summary>أدوات ذكية</summary>
+      <div class="chips smTabs" id="smTabs"><button class="chip on" data-p="cut">تقطيع ذكي</button><button class="chip" data-p="dna">بصمة صوتي</button><button class="chip" data-p="ref">صوت مرجعي</button><button class="chip" data-p="mic">ميكروفون</button></div>
+      <div class="smPane" id="sm-cut">
+        <p class="tip2" id="smCutNote"></p>
+        <div class="btnRow" id="smCutBtns"><button class="gbtn sm" id="smClips">اقترح لحظات للمشاركة</button><button class="gbtn sm" id="smSil">اقترح قص السكتات</button></div>
+        <div id="smRes"></div>
+      </div>
+      <div class="smPane" id="sm-dna" hidden>
+        <p class="tip2">بصمة صوتك ملف محلي على جهازك بس، من توازن نغمتك وديناميكيتك وطبقة صوتك التقريبية. بتستخدمها عشان تقرّب كل تسجيل لطابعك المعتاد. مش بصمة هوية ومش استنساخ صوت.</p>
+        <div class="dnaSum" id="dnaSum"></div>
+        <div class="btnRow"><button class="gbtn sm" id="dnaAdd">أضف التسجيل ده لبصمتي</button><button class="gbtn sm" id="dnaClear">امسح البصمة</button></div>
+        <label class="chk small"><input type="checkbox" id="dnaOn"><span>خصّص المعالجة على صوتي (بعد ٣ تسجيلات)</span></label>
+      </div>
+      <div class="smPane" id="sm-ref" hidden>
+        <p class="tip2">اختار تسجيل عاجبك وانت ليك حق استخدامه. التطبيق بيقارن توازن النغمة والديناميكية بس، وبيقترح ضبط تقريبي لتسجيلك. مابيقلّدش صوت المتكلم ومابيطابقش المساحة.</p>
+        <label class="gbtn sm wide">اختار صوت مرجعي<input type="file" id="refIn" accept="audio/*" hidden></label>
+        <div id="refRes"></div>
+      </div>
+      <div class="smPane" id="sm-mic" hidden>
+        <p class="tip2">طابع نغمي عام، مش محاكاة لميكروفون معين. ومش بيصلّح بعد المايك ولا غرفة التسجيل الأصلية.</p>
+        <small class="lblS">الميكروفون</small><div class="chips" id="micChips"></div>
+        <small class="lblS">المسافة</small><div class="chips" id="distChips"></div>
+      </div>
+    </details>
   </section>
 </div>
 
@@ -411,6 +444,8 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
   <label class="sl">بروفايل الإخراج</label><select id="exProf" class="inp"></select>
   <div class="report" id="exSum"></div>
   <div class="exp"><button class="gbtn warm" id="exShare">مشاركة</button><button class="gbtn" id="exSave">حفظ على الجهاز</button></div>
+  <button class="gbtn wide exStems" id="exStems" hidden>تصدير المسارات منفصلة (ZIP)</button>
+  <p class="tip2" id="exStemsNote" hidden>كل مسار لوحده بنفس الطول، ٢٤-بت، من غير تطبيع علو صوت.</p>
   <p class="tip2">الأصل بتاعك مابيتغيرش أبداً — التصدير بيعمل ملف جديد.</p>
 </div></div>
 
@@ -494,6 +529,7 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
 </script>
 <script>
 /*VIDEO*/
+/*SMART*/
 </script>
 <script>
 /*APP*/
