@@ -161,6 +161,14 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bor
 .mkBar{display:flex;gap:8px;margin:10px 0 2px}.mkBar .gbtn{flex:1}
 #mkRow{margin-top:8px}.mkc i{font-style:normal;margin-inline-start:10px;opacity:.55}
 .monRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}.monRow small{color:var(--mut);flex:none}.monRow .seg{flex:1;max-width:260px}
+.mixHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.mixHead small{color:var(--mut)}
+.strip{padding:10px 12px;margin-bottom:8px;border-radius:18px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.sHead{display:flex;align-items:center;justify-content:space-between;gap:8px}.sHead b{font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sBtns{display:flex;gap:6px;flex:none}.mb{font:inherit;font-size:12.5px;font-weight:700;width:34px;height:30px;border-radius:10px;border:0;color:var(--mut);cursor:pointer;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.mb.on{color:#3a2610;background:#fbe6bd}.mb.mute.on{background:var(--red);color:#fff}
+.sRow{display:flex;align-items:center;gap:10px;margin-top:6px}.sRow label{flex:none;width:92px;font-size:12.5px;color:var(--mut)}.sRow input[type=range]{flex:1;min-width:0}.sRow output{flex:none;width:56px;direction:ltr;unicode-bidi:isolate;text-align:end;font-size:12.5px;color:var(--mut)}
+.sMore{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08)}.sMore[hidden]{display:none}.sMore .chk{margin-top:6px}.sMore .gbtn{margin-top:8px}
+.miss{color:var(--red);font-size:12.5px}
 #flagBtn{position:absolute;inset-inline-end:calc(50% + 66px)}
 .pnRange{display:flex;gap:10px;margin:8px 0}.pnRange>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:18px;background:rgba(255,255,255,.06)}.pnRange small{color:var(--mut)}.pnRange b{font-size:20px}
 .pnStat{min-height:22px;text-align:center;margin:8px 0;color:var(--mut);font-size:14px}.pnStat.rec{color:var(--red)}
@@ -362,14 +370,11 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
       <button class="gbtn warm" id="procBtn">طبّق التعديلات</button>
     </div>
 
-    <div class="glass panel" id="bedCard" hidden>
-      <h2>خلفية صوتية (مشاريع الكلام)</h2>
-      <div class="bedHead"><b id="bedName"></b><label class="gbtn sm">اختار ملف<input type="file" id="bedIn" accept="audio/*" hidden></label></div>
-      <div id="bedCtl" hidden>
-        <div class="row"><div class="lab"><label>مستوى الخلفية</label><output id="bedGainO"></output></div><input type="range" id="bedGain" min="-36" max="-6" step="1"></div>
-        <div class="row"><div class="lab"><label>تخفيض أثناء الكلام (داكينج)</label><output id="bedDepthO"></output></div><input type="range" id="bedDepth" min="0" max="24" step="1"></div>
-        <button class="gbtn sm" id="bedRm">شيل الخلفية</button>
-      </div>
+    <div class="glass panel" id="mixCard" hidden>
+      <div class="mixHead"><h2>المكسر</h2><small id="mixCnt"></small></div>
+      <div id="mixList"></div>
+      <label class="gbtn sm wide" id="mixAddLbl">+ إضافة مسار صوتي<input type="file" id="mixIn" accept="audio/*" hidden></label>
+      <p class="tip2" id="mixNote"></p>
     </div>
   </section>
 </div>

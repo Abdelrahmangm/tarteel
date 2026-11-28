@@ -336,7 +336,7 @@
       kind: meta.kind || 'quran', engine: legacy ? 'legacy' : 'v2',
       st: meta.st || defaultState(meta.kind || 'quran'),
       edits: Object.assign({ trimS: 0, trimE: meta.dur, gainDb: 0, fadeIn: 0, fadeOut: 0 }, meta.edits || {}),
-      legacyP: legacy ? Object.assign({}, BASE, meta.p || {}) : (meta.legacyP || null), bed: meta.bed || null
+      legacyP: legacy ? Object.assign({}, BASE, meta.p || {}) : (meta.legacyP || null), mix: migrateMix(meta)
     };
     if (legacy && !meta.p) S.proj.legacyP = legacyParams('natural', S.proj.kind);
     S.proj.edits.trimE = Math.min(S.proj.edits.trimE || meta.dur, meta.dur);
@@ -353,7 +353,7 @@
     requestAnimationFrame(drawOrig);
     if (autoProcess !== false) runProcess();
   }
-  function snapshot() { return JSON.stringify({ kind: S.proj.kind, engine: S.proj.engine, st: S.proj.st, edits: S.proj.edits, legacyP: S.proj.legacyP, bed: S.proj.bed ? { id: S.proj.bed.id, gainDb: S.proj.bed.gainDb, depth: S.proj.bed.depth } : null }); }
+  function snapshot() { return JSON.stringify({ kind: S.proj.kind, engine: S.proj.engine, st: S.proj.st, edits: S.proj.edits, legacyP: S.proj.legacyP, mix: S.proj.mix }); }
   function pushHist(reset) {
     const s = snapshot(); if (reset) { S.hist = [s]; S.hi = 0; updUndo(); return; }
     if (S.hist[S.hi] === s) return; S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(s); if (S.hist.length > 60) S.hist.shift(); S.hi = S.hist.length - 1; updUndo();
@@ -361,7 +361,7 @@
   function restoreHist(i) {
     if (i < 0 || i >= S.hist.length) return; S.hi = i; const o = JSON.parse(S.hist[i]);
     Object.assign(S.proj, { kind: o.kind, engine: o.engine, st: o.st, edits: o.edits, legacyP: o.legacyP });
-    if (o.bed && S.proj.bed) Object.assign(S.proj.bed, o.bed); else if (!o.bed) S.proj.bed = null;
+    if (o.mix) S.proj.mix = o.mix;
     $('#trimS').value = S.proj.edits.trimS; $('#trimE').value = S.proj.edits.trimE; updTrimLbl(); drawOrig();
     renderEditor(); renderMarks(); saveProj(); updUndo(); runProcess();
   }
@@ -374,7 +374,7 @@
       Object.assign(m, { kind: S.proj.kind, edits: S.proj.edits });
       if (S.proj.engine === 'v2') { m.engine = 'v2'; m.st = S.proj.st; m.v = 3; if (S.proj.legacyP && !m.legacyP && m.p) m.legacyP = m.p; }
       else { m.engine = 'legacy'; m.p = S.proj.legacyP; }
-      m.bed = S.proj.bed ? { id: S.proj.bed.id, name: S.proj.bed.name, gainDb: S.proj.bed.gainDb, depth: S.proj.bed.depth } : null;
+      m.mix = S.proj.mix;
       await DB.put('meta', m);
     }, 300);
   }
@@ -411,8 +411,8 @@
     if (leg) { const k = Object.keys(PRESETS).find(k => JSON.stringify(legacyParams(k, P.kind)) === JSON.stringify(P.legacyP)); $('#modeName').textContent = k ? PRESETS[k].name + ' (كلاسيك)' : 'إعدادات كلاسيكية'; $('#modeDesc').textContent = 'المحرك القديم بإعداداتك المحفوظة'; $('#intRow').hidden = true; }
     else { const m = curMode(); $('#modeName').textContent = m.ar; $('#modeDesc').textContent = m.desc + (m.v.creativeDegrade ? ' — تأثير مقصود' : ''); $('#intRow').hidden = false; $('#intensity').value = P.st.intensity; $('#intOut').textContent = arNum(Math.round(P.st.intensity * 100)) + '٪'; }
     $('#favBtn').classList.toggle('on', !leg && prefs.fav.includes(P.st.mode)); $('#favBtn').hidden = leg;
-    renderFindings(); renderCreative(); renderPro(); renderBed(); markBubs();
-    $('#bedCard').hidden = P.kind === 'quran';
+    renderFindings(); renderCreative(); renderPro(); renderMix(); markBubs();
+    $('#mixCard').hidden = P.kind === 'quran';
   }
   function renderFindings() {
     const a = S.an; if (!a) { $('#findings').innerHTML = ''; return; }
@@ -462,9 +462,51 @@
     }).join('')}</div></details>`).join('');
     $('#proOvr').textContent = q ? 'مشروع تلاوة: قص السكوت وتعديل النغمة مقفولين' : '';
   }
-  function renderBed() {
-    const b = S.proj.bed; $('#bedName').textContent = b ? b.name : 'مفيش خلفية صوتية';
-    $('#bedCtl').hidden = !b; if (b) { $('#bedGain').value = b.gainDb; $('#bedDepth').value = b.depth; $('#bedGainO').textContent = fmtDb(b.gainDb) + ' dB'; $('#bedDepthO').textContent = arNum(b.depth) + ' dB'; }
+  /* ================= المكسر (مشاريع الكلام) ================= */
+  const MAX_TRACKS = 7;
+  const newMix = () => ({ voice: { gainDb: 0, mute: false, solo: false }, tracks: [] });
+  function migrateMix(meta) {
+    if (meta.mix) return JSON.parse(JSON.stringify(meta.mix));
+    const m = newMix(), b = meta.bed; // الخلفية القديمة بتبقى أول مسار بنفس سلوكها بالظبط
+    if (b) m.tracks.push({ id: b.id, assetId: b.id, name: b.name || 'خلفية', gainDb: b.gainDb == null ? -18 : b.gainDb, pan: 0, mute: false, solo: false, duck: true, duckDepth: b.depth == null ? 12 : b.depth, start: 0, loop: false, fadeIn: 0, fadeOut: 0 });
+    return m;
+  }
+  const fdb = v => (v > 0 ? '+' : '') + arNum(v) + ' dB';
+  function renderMix() {
+    if (!S.proj || !S.cur) return; const m = S.proj.mix, L = $('#mixList'), open = S.mixOpen;
+    $('#mixCnt').textContent = arNum(m.tracks.length + 1) + ' من ٨ مسارات';
+    $('#mixAddLbl').hidden = m.tracks.length >= MAX_TRACKS;
+    $('#mixNote').textContent = m.tracks.length ? 'المسارات بتتخلط مع صوتك قبل الماسترينج. أي مسار أطول من تسجيلك بيتقص عند نهايته.' : 'ضيف موسيقى خلفية أو مؤثر أو صوت تاني. الأصل بتاعك مابيتغيرش.';
+    const strip = (id, name, t, isVoice) => {
+      const mb = (act, txt, on, cls) => `<button class="mb ${cls || ''} ${on ? 'on' : ''}" data-act="${act}" aria-label="${txt}">${txt}</button>`;
+      let h = `<div class="strip" data-t="${id}"><div class="sHead"><b>${esc(name)}${t.missing ? ' <span class="miss">(الملف مش موجود)</span>' : ''}</b><span class="sBtns">${mb('mute', 'M', t.mute, 'mute')}${mb('solo', 'S', t.solo)}${isVoice ? '' : mb('more', '⋯', open === id)}</span></div>`;
+      h += `<div class="sRow"><label>المستوى</label><input type="range" data-f="gainDb" min="${isVoice ? -24 : -36}" max="${isVoice ? 6 : 6}" step="1" value="${t.gainDb}"><output>${fdb(t.gainDb)}</output></div>`;
+      if (!isVoice) {
+        h += `<div class="sMore" ${open === id ? '' : 'hidden'}>`
+          + `<div class="sRow"><label>ميل (يمين/شمال)</label><input type="range" data-f="pan" min="-1" max="1" step="0.1" value="${t.pan || 0}"><output>${t.pan ? (t.pan > 0 ? 'يمين ' : 'شمال ') + arNum(Math.abs(Math.round(t.pan * 100))) : 'نص'}</output></div>`
+          + `<div class="sRow"><label>يبدأ عند</label><input type="range" data-f="start" min="0" max="${Math.max(1, Math.floor(S.cur.dur))}" step="0.1" value="${t.start || 0}"><output>${arNum((t.start || 0).toFixed(1))} ث</output></div>`
+          + `<div class="sRow"><label>فيد دخول</label><input type="range" data-f="fadeIn" min="0" max="8" step="0.5" value="${t.fadeIn || 0}"><output>${arNum((t.fadeIn || 0).toFixed(1))} ث</output></div>`
+          + `<div class="sRow"><label>فيد خروج</label><input type="range" data-f="fadeOut" min="0" max="8" step="0.5" value="${t.fadeOut || 0}"><output>${arNum((t.fadeOut || 0).toFixed(1))} ث</output></div>`
+          + `<label class="chk small"><input type="checkbox" data-f="loop" ${t.loop ? 'checked' : ''}><span>كرّر المسار لحد آخر التسجيل</span></label>`
+          + `<label class="chk small"><input type="checkbox" data-f="duck" ${t.duck ? 'checked' : ''}><span>خفّضه تحت كلامي (داكينج)</span></label>`
+          + (t.duck ? `<div class="sRow"><label>قوة التخفيض</label><input type="range" data-f="duckDepth" min="0" max="24" step="1" value="${t.duckDepth == null ? 12 : t.duckDepth}"><output>${arNum(t.duckDepth == null ? 12 : t.duckDepth)} dB</output></div>` : '')
+          + `<button class="gbtn sm" data-act="rm">شيل المسار</button></div>`;
+      }
+      return h + '</div>';
+    };
+    L.innerHTML = strip('voice', 'صوتك', Object.assign({ gainDb: 0 }, m.voice), true) + m.tracks.map(t => strip(t.id, t.name, t, false)).join('');
+  }
+  async function mixOpts() {
+    const P = S.proj, m = P.mix, none = { tracks: [], voiceGainDb: 0, voiceMute: false }; if (!m || P.kind === 'quran') return none;
+    const anySolo = m.voice.solo || m.tracks.some(t => t.solo), tracks = [];
+    S.trkData = S.trkData || {};
+    for (const t of m.tracks) {
+      t.missing = false; if (t.mute || (anySolo && !t.solo)) continue;
+      const k = t.assetId + '@' + S.cur.sr;
+      if (!S.trkData[k]) { const d = await DB.get('assetData', t.assetId); if (!d) { t.missing = true; continue; } const dec = await decodeFile(new File([d.blob], 't')); S.trkData[k] = dec.sr === S.cur.sr ? dec.data : resample(dec.data, dec.sr, S.cur.sr); }
+      tracks.push({ data: S.trkData[k], gainDb: t.gainDb, pan: t.pan || 0, start: t.start || 0, loop: !!t.loop, fadeIn: t.fadeIn || 0, fadeOut: t.fadeOut || 0, duck: t.duck ? { depth: t.duckDepth } : null });
+    }
+    return { tracks, voiceGainDb: m.voice.gainDb || 0, voiceMute: !!(m.voice.mute || (anySolo && !m.voice.solo)) };
   }
 
   /* ================= مكتبة الهويات والفقاعات ================= */
@@ -533,11 +575,6 @@
   function scheduleProcess() { clearTimeout(schedT); schedT = setTimeout(runProcess, 450); }
   function setProg(txt, f) { $('#ovTxt').textContent = txt; $('#ovBar').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%'; }
   function region() { const sr = S.cur.sr, e = S.proj.edits; return S.cur.data.subarray(Math.floor((e.trimS || 0) * sr), Math.min(S.cur.data.length, Math.ceil((e.trimE || S.cur.dur) * sr))); }
-  async function bedData() {
-    const b = S.proj.bed; if (!b || S.proj.kind === 'quran') return null;
-    if (!b.data) { const d = await DB.get('assetData', b.id); if (!d) return null; const dec = await decodeFile(new File([d.blob], 'bed')); b.data = dec.sr === S.cur.sr ? dec.data : resample(dec.data, dec.sr, S.cur.sr); }
-    return { data: b.data, gainDb: b.gainDb, depth: b.depth };
-  }
   function resample(x, a, b) { const n = Math.floor(x.length * b / a), y = new Float32Array(n), r = a / b; for (let i = 0; i < n; i++) { const p = i * r, k = Math.floor(p), t = p - k; y[i] = (x[k] || 0) * (1 - t) + (x[k + 1] || 0) * t; } return y; }
   async function runProcess() {
     if (!S.cur) return;
@@ -561,7 +598,7 @@
         const heavy = key !== S.s1Key; if (heavy) $('#overlay').hidden = false; else $('#procBtn').classList.add('spin');
         if (heavy) { setProg('بننضّف الصوت…', 0.02); S.s1 = await ENGINE.stage1(region(), sr, p, f => setProg('بننضّف الصوت…', 0.02 + f * 0.6)); S.s1Key = key; }
         setProg('بنطبّق الطابع والماسترينج…', 0.8);
-        S.processed = await ENGINE.stage2(S.s1, sr, p, S.an, e, { bed: await bedData() });
+        S.processed = await ENGINE.stage2(S.s1, sr, p, S.an, e, await mixOpts());
         S.lastP = p;
       }
       $('#procCard').hidden = false;
@@ -676,7 +713,7 @@
     const prof = $('#exProf').value; let out = S.processed;
     if (prof && prof !== out.report.profile && !out.report.legacy) {
       setProg('بنعيد الماسترينج…', 0.5); $('#overlay').hidden = false;
-      const p = Object.assign({}, S.lastP); const again = await ENGINE.stage2(S.s1, S.cur.sr, p, S.an, S.proj.edits, { master: prof, bed: await bedData() }); out = again; $('#overlay').hidden = true;
+      const p = Object.assign({}, S.lastP); const again = await ENGINE.stage2(S.s1, S.cur.sr, p, S.an, S.proj.edits, Object.assign({ master: prof }, await mixOpts())); out = again; $('#overlay').hidden = true;
     }
     let chans = out.chans; if ($('#exCh').value === '1' || chans.length === 1) { const m = new Float32Array(chans[0].length); for (let i = 0; i < m.length; i++) m[i] = chans.length > 1 ? (chans[0][i] + chans[1][i]) * 0.5 : chans[0][i]; chans = [m]; }
     return { chans, sr: out.sr };
@@ -741,11 +778,14 @@
   }
 
   /* ================= الخلفية الصوتية (مشاريع الكلام) ================= */
-  async function addBed(file) {
+  async function addTrack(file) {
+    if (S.proj.mix.tracks.length >= MAX_TRACKS) { toast('وصلت للحد الأقصى (٨ مسارات)'); return; }
     try {
+      const dec = await decodeFile(file); if (!dec.data.length) throw 0;
       const id = 'a' + Date.now(); await DB.put('assetData', { id, blob: file }); await DB.put('assets', { id, name: file.name.replace(/\.[^.]+$/, ''), type: 'audio', mime: file.type, size: file.size, date: Date.now() });
-      S.proj.bed = { id, name: file.name.replace(/\.[^.]+$/, ''), gainDb: -18, depth: 12 }; renderBed(); commit();
-    } catch (e) { toast('مش قادر أضيف الملف'); }
+      S.proj.mix.tracks.push({ id: 'k' + Date.now(), assetId: id, name: file.name.replace(/\.[^.]+$/, '').slice(0, 40), gainDb: -18, pan: 0, mute: false, solo: false, duck: true, duckDepth: 12, start: 0, loop: true, fadeIn: 0.5, fadeOut: 1.5 });
+      S.mixOpen = S.proj.mix.tracks[S.proj.mix.tracks.length - 1].id; renderMix(); commit();
+    } catch (e) { toast('الملف ده مش بيتفك، جرّب ملف تاني'); }
   }
 
   /* ================= الربط ================= */
@@ -865,7 +905,7 @@
       const m = Object.assign({}, await DB.get('meta', S.cur.id)), id = 't' + Date.now(), ed = Object.assign({}, S.proj.edits);
       ed.trimS = map(ed.trimS || 0); ed.trimE = Math.min(newDur, map(ed.trimE == null ? S.cur.dur : ed.trimE));
       ed.markers = marks().filter(k => k.t <= s || k.t >= e).map(k => ({ id: k.id, t: map(k.t) }));
-      Object.assign(m, { id, name: S.cur.name + ' — بعد الإعادة', date: Date.now(), dur: newDur, an: null, kind: S.proj.kind, edits: ed });
+      Object.assign(m, { id, name: S.cur.name + ' — بعد الإعادة', date: Date.now(), dur: newDur, an: null, kind: S.proj.kind, edits: ed, mix: S.proj.mix });
       if (S.proj.engine === 'v2') { m.engine = 'v2'; m.st = S.proj.st; }
       await DB.put('audio', { id, data: out }); await DB.put('meta', m);
       closePunch(); toast('اتعملت نسخة جديدة. الأصل زي ما هو'); await openTake(id, true);
@@ -948,11 +988,24 @@
     $('#sigBtn').addEventListener('click', saveSignature);
     $('#askBtn').addEventListener('click', askProducer); $('#askIn').addEventListener('keydown', e => { if (e.key === 'Enter') askProducer(); });
     $('#askRes').addEventListener('click', e => { if (e.target.id === 'askApply') applyAsk(); });
-    $('#bedIn').addEventListener('change', e => { if (e.target.files[0]) addBed(e.target.files[0]); e.target.value = ''; });
-    $('#bedRm').addEventListener('click', () => { S.proj.bed = null; renderBed(); commit(); });
-    $('#bedGain').addEventListener('input', e => { S.proj.bed.gainDb = +e.target.value; $('#bedGainO').textContent = fmtDb(+e.target.value) + ' dB'; });
-    $('#bedDepth').addEventListener('input', e => { S.proj.bed.depth = +e.target.value; $('#bedDepthO').textContent = arNum(e.target.value) + ' dB'; });
-    $('#bedGain').addEventListener('change', () => commit()); $('#bedDepth').addEventListener('change', () => commit());
+    $('#mixIn').addEventListener('change', e => { if (e.target.files[0]) addTrack(e.target.files[0]); e.target.value = ''; });
+    const mixFind = id => id === 'voice' ? S.proj.mix.voice : S.proj.mix.tracks.find(t => t.id === id);
+    $('#mixList').addEventListener('input', e => {
+      const f = e.target.dataset.f, row = e.target.closest('.strip'); if (!f || !row) return; const t = mixFind(row.dataset.t); if (!t) return;
+      const v = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; t[f] = v;
+      const o = e.target.parentElement.querySelector('output');
+      if (o) o.textContent = f === 'gainDb' ? fdb(v) : f === 'pan' ? (v ? (v > 0 ? 'يمين ' : 'شمال ') + arNum(Math.abs(Math.round(v * 100))) : 'نص') : f === 'duckDepth' ? arNum(v) + ' dB' : arNum(v.toFixed(1)) + ' ث';
+      if (f === 'duck') renderMix(); commit();
+    });
+    $('#mixList').addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'), row = e.target.closest('.strip'); if (!b || !row) return; const id = row.dataset.t, t = mixFind(id); if (!t) return;
+      switch (b.dataset.act) {
+        case 'mute': t.mute = !t.mute; renderMix(); commit(); break;
+        case 'solo': t.solo = !t.solo; renderMix(); commit(); break;
+        case 'more': S.mixOpen = S.mixOpen === id ? null : id; renderMix(); break;
+        case 'rm': S.proj.mix.tracks = S.proj.mix.tracks.filter(x => x.id !== id); S.mixOpen = null; renderMix(); commit(); break;
+      }
+    });
     // التصدير
     $('#expBtn').addEventListener('click', openExport); $('#exClose').addEventListener('click', closeExport);
     ['#exFmt', '#exCh', '#exProf'].forEach(s => $(s).addEventListener('change', updExport));

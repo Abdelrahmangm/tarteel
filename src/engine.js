@@ -65,6 +65,19 @@ const ENGINE = (() => {
     return master;
   }
 
+  /* تكرار مقطع لحد طول معيّن بتداخل ٣٠ مللي عند كل وصلة (من غير طقطقة) */
+  function fillLoop(d, sr, need) {
+    const xf = Math.min(Math.round(0.03 * sr), d.length >> 2), out = new Float32Array(need);
+    let pos = Math.min(d.length, need); out.set(d.subarray(0, pos), 0);
+    while (pos < need) {
+      const st = pos - xf;
+      for (let i = 0; i < xf && st + i < need; i++) { const t = (i + 0.5) / xf; out[st + i] = out[st + i] * Math.cos(t * Math.PI / 2) + d[i] * Math.sin(t * Math.PI / 2); }
+      const rest = Math.min(d.length - xf, need - pos); if (rest > 0) out.set(d.subarray(xf, xf + rest), pos);
+      pos += d.length - xf;
+    }
+    return out;
+  }
+
   /* المرحلة 2: دي-إيسر + رايدر + تعديلات، ثم الرسم الصوتي، ثم الماسترينج */
   async function stage2(x1, sr, p, an, edits, opts) {
     opts = opts || {};
@@ -82,7 +95,6 @@ const ENGINE = (() => {
 
     const sp = MODES.SPACES[p.space] || MODES.SPACES.dry, ir = p.wet > 0 ? irFor(sr, p.space, p.decay || 1, p.mono) : null;
     const tail = ir ? ir[0].length / sr + 0.3 : 0.15;
-    const bg = opts.bed; // خلفية صوتية (مشاريع الكلام بس)
     const len = x.length + Math.ceil(tail * sr);
     const Ctx = OC(), oc = new Ctx(2, len, sr);
     const buf = oc.createBuffer(1, x.length, sr); buf.getChannelData(0).set(x);
@@ -90,18 +102,31 @@ const ENGINE = (() => {
     const bq = (type, f, q, g) => { const n = oc.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; if (g != null) n.gain.value = g; return n; };
     const gn = v => { const n = oc.createGain(); n.gain.value = v; return n; };
     const master = buildFx(oc, src, p, sr, an, ir);
-    if (bg && bg.data) {
-      const bb = oc.createBuffer(1, Math.min(bg.data.length, len), sr); bb.getChannelData(0).set(bg.data.subarray(0, bb.length));
-      const bs = oc.createBufferSource(); bs.buffer = bb; const bgG = oc.createGain();
-      // داكينج: منحنى كسب محسوب من غلاف الصوت
-      const env = DSP2.envFollow(x, sr, bg.attack || 30, bg.release || 400), depth = Math.pow(10, -(bg.depth || 12) / 20), base = Math.pow(10, (bg.gainDb || -18) / 20);
-      const thr = Math.pow(10, ((an ? an.speechDb : -20) - 18) / 20), step = Math.round(sr * 0.02), n = Math.ceil(len / step), curve = new Float32Array(n);
-      for (let k = 0; k < n; k++) { const i = k * step; const v = i < env.length ? env[i] : 0; curve[k] = base * (v > thr ? depth : 1); }
-      for (let k = 1; k < n; k++) curve[k] = curve[k] < curve[k - 1] ? curve[k - 1] + (curve[k] - curve[k - 1]) * 0.35 : curve[k - 1] + (curve[k] - curve[k - 1]) * 0.08;
-      bgG.gain.setValueCurveAtTime(curve, 0, len / sr);
-      bs.connect(bgG); bgG.connect(master); bs.start(0);
+    // باص المكس: صوتك (بكسب مستقل) + المسارات الإضافية
+    const mixBus = oc.createGain(), vg = oc.createGain(); vg.gain.value = opts.voiceMute ? 0 : Math.pow(10, (opts.voiceGainDb || 0) / 20);
+    master.connect(vg); vg.connect(mixBus);
+    let env = null;
+    for (const t of (opts.tracks || [])) {
+      const st = Math.round((t.start || 0) * sr), need = len - st; if (need <= 0 || !t.data || !t.data.length) continue;
+      let d = t.loop && t.data.length < need ? fillLoop(t.data, sr, need) : t.data.subarray(0, Math.min(t.data.length, need));
+      d = d.slice(); const fi = Math.min(d.length, Math.round((t.fadeIn || 0) * sr)), fo = Math.min(d.length, Math.round((t.fadeOut || 0) * sr));
+      for (let i = 0; i < fi; i++) d[i] *= i / fi;
+      for (let i = 0; i < fo; i++) d[d.length - 1 - i] *= i / fo;
+      const tb = oc.createBuffer(1, d.length, sr); tb.getChannelData(0).set(d);
+      const bs = oc.createBufferSource(); bs.buffer = tb; const tg = oc.createGain(); const base = Math.pow(10, (t.gainDb == null ? -18 : t.gainDb) / 20);
+      if (t.duck) {
+        // داكينج: منحنى كسب محسوب من غلاف صوتك
+        if (!env) env = DSP2.envFollow(x, sr, 30, 400);
+        const depth = Math.pow(10, -(t.duck.depth == null ? 12 : t.duck.depth) / 20), thr = Math.pow(10, ((an ? an.speechDb : -20) - 18) / 20), step = Math.round(sr * 0.02), n = Math.ceil(len / step), curve = new Float32Array(n);
+        for (let k = 0; k < n; k++) { const i = k * step; const v = i < env.length ? env[i] : 0; curve[k] = base * (v > thr ? depth : 1); }
+        for (let k = 1; k < n; k++) curve[k] = curve[k] < curve[k - 1] ? curve[k - 1] + (curve[k] - curve[k - 1]) * 0.35 : curve[k - 1] + (curve[k] - curve[k - 1]) * 0.08;
+        tg.gain.setValueCurveAtTime(curve, 0, len / sr);
+      } else tg.gain.value = base;
+      bs.connect(tg); let out_ = tg;
+      if (t.pan && oc.createStereoPanner) { const pn = oc.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, t.pan)); tg.connect(pn); out_ = pn; }
+      out_.connect(mixBus); bs.start(st / sr);
     }
-    master.connect(oc.destination);
+    mixBus.connect(oc.destination);
     src.start(0);
     const out = await renderOffline(oc);
     let chans = [out.getChannelData(0).slice(), out.getChannelData(1).slice()];
