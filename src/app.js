@@ -137,7 +137,7 @@
     refreshDevices();
     const src = c.createMediaStreamSource(stream), chunks = [], peaks = [];
     let acc = 0, accN = 0, lvl = 0, pending = [], pendN = 0, partNo = 0;
-    const R = { stream, src, chunks, peaks, sr: c.sampleRate, t0: performance.now(), pausedMs: 0, paused: false, pauseAt: 0, getLvl: () => { const v = lvl; lvl *= 0.6; return v; } };
+    const R = { marks: [], stream, src, chunks, peaks, sr: c.sampleRate, t0: performance.now(), pausedMs: 0, paused: false, pauseAt: 0, getLvl: () => { const v = lvl; lvl *= 0.6; return v; } };
     const onData = buf => {
       for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > lvl) lvl = v; }
       if (R.paused) return;
@@ -150,7 +150,7 @@
     Object.assign(R, await makeTap(c, src, onData));
     try { R.wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
     S.rec = R; haptic();
-    $('#recDot').classList.add('show'); $('#recBtn').classList.add('on'); $('#pauseBtn').hidden = false; $('#pauseBtn').classList.remove('on');
+    $('#recDot').classList.add('show'); $('#recBtn').classList.add('on'); $('#pauseBtn').hidden = false; $('#flagBtn').hidden = false; $('#pauseBtn').classList.remove('on');
     $('#recHint').textContent = `بيسجّل (${arNum(Math.round(R.sr / 100) / 10)} كيلوهرتز)… اضغط تاني للإيقاف`;
     $('#importLbl').hidden = true; $('#micCheck').hidden = true; $('#kindSeg').classList.add('lock');
     stream.getTracks()[0].addEventListener('ended', () => { if (S.rec) { toast('المايك اتفصل — حفظنا اللي اتسجّل'); stopRec(); } });
@@ -187,14 +187,14 @@
     r.stream.getTracks().forEach(t => t.stop());
     try { r.wake && r.wake.release(); } catch (e) { }
     setSession('playback');
-    $('#recDot').classList.remove('show'); $('#recBtn').classList.remove('on'); $('#pauseBtn').hidden = true; $('#kindSeg').classList.remove('lock');
+    $('#recDot').classList.remove('show'); $('#recBtn').classList.remove('on'); $('#pauseBtn').hidden = true; $('#flagBtn').hidden = true; $('#kindSeg').classList.remove('lock');
     $('#recHint').textContent = 'اضغط للتسجيل — سيب ثانيتين سكوت في الأول';
     $('#importLbl').hidden = false; $('#micCheck').hidden = false; $('#timer').textContent = fmtDur(0); $('#meterFill').style.width = '0'; $('#meterDb').textContent = '';
     let len = 0; r.chunks.forEach(c => len += c.length);
     if (len < r.sr * 0.5) { toast('التسجيل قصير جداً'); drawLive([]); DB.clear('recovery').catch(() => { }); return; }
     const data = new Float32Array(len); let o = 0; r.chunks.forEach(c => { data.set(c, o); o += c.length; });
     drawLive([]);
-    await saveNewTake(data, r.sr, null, prefs.kind);
+    await saveNewTake(data, r.sr, null, prefs.kind, false, r.marks);
     DB.clear('recovery').catch(() => { });
   }
   async function checkRecovery() {
@@ -252,9 +252,9 @@
     try { const d = await decodeFile(file); await saveNewTake(d.data, d.sr, file.name.replace(/\.[^.]+$/, ''), prefs.kind); }
     catch (e) { toast('مش قادر أفتح الملف ده — الصيغة مش مدعومة على الجهاز'); }
   }
-  async function saveNewTake(data, sr, name, kind, silent) {
+  async function saveNewTake(data, sr, name, kind, silent, marks) {
     const id = 't' + Date.now(), all = await DB.all('meta');
-    const meta = { id, v: 3, name: name || ((kind === 'quran' ? 'تلاوة ' : 'تسجيل ') + arNum(all.length + 1)), date: Date.now(), dur: data.length / sr, sr, kind, engine: 'v2', st: defaultState(kind), edits: {} };
+    const meta = { id, v: 3, name: name || ((kind === 'quran' ? 'تلاوة ' : 'تسجيل ') + arNum(all.length + 1)), date: Date.now(), dur: data.length / sr, sr, kind, engine: 'v2', st: defaultState(kind), edits: marks && marks.length ? { markers: marks } : {} };
     await DB.put('audio', { id, data });
     await DB.put('meta', meta);
     if (!silent) await openTake(id, true);
@@ -349,7 +349,7 @@
     setTab('edit');
     if (!S.an) { S.an = await DSP2.analyze(S.cur.data, S.cur.sr); const m = await DB.get('meta', id); if (m) { m.an = S.an; await DB.put('meta', m); } }
     pushHist(true);
-    renderEditor();
+    S.cursor = null; renderEditor(); renderMarks();
     requestAnimationFrame(drawOrig);
     if (autoProcess !== false) runProcess();
   }
@@ -363,7 +363,7 @@
     Object.assign(S.proj, { kind: o.kind, engine: o.engine, st: o.st, edits: o.edits, legacyP: o.legacyP });
     if (o.bed && S.proj.bed) Object.assign(S.proj.bed, o.bed); else if (!o.bed) S.proj.bed = null;
     $('#trimS').value = S.proj.edits.trimS; $('#trimE').value = S.proj.edits.trimE; updTrimLbl(); drawOrig();
-    renderEditor(); saveProj(); updUndo(); runProcess();
+    renderEditor(); renderMarks(); saveProj(); updUndo(); runProcess();
   }
   function updUndo() { $('#undoBtn').disabled = S.hi <= 0; $('#redoBtn').disabled = S.hi >= S.hist.length - 1; }
   let saveT;
@@ -591,7 +591,7 @@
   function makeBuf(chans, sr) { const c = ctx(), b = c.createBuffer(chans.length, chans[0].length, sr); chans.forEach((d, i) => b.getChannelData(i).set(d)); return b; }
   let abBufs = null;
   function play(which, from = 0) {
-    stopPlay(); setSession('playback'); if (!S.processed && which !== 'orig') return;
+    stopPlay(); setSession('playback'); if (!S.processed && which !== 'orig') return; S.cursor = S.proj.edits.trimS + from; updCursor();
     const c = ctx(), sr = S.cur.sr, orig = region();
     abBufs = { o: makeBuf([orig], sr), p: S.processed ? makeBuf(S.processed.chans, S.processed.sr) : null };
     const gO = c.createGain(), gP = c.createGain();
@@ -612,7 +612,7 @@
     const p = S.playing; if (!p) return play(which); const c = ctx(), t = c.currentTime;
     p.gO.gain.setTargetAtTime(which === 'orig' ? p.match : 0, t, 0.015); p.gP.gain.setTargetAtTime(which === 'proc' ? 1 : 0, t, 0.015); p.which = which; updPlay();
   }
-  function stopPlay() { if (S.playing) { const p = S.playing; S.playing = null; [p.sO, p.sP].forEach(s => { if (s) { try { s.onended = null; s.stop(); } catch (e) { } } }); } updPlay(); }
+  function stopPlay() { if (S.playing) { const p = S.playing; if (S.cur && S.proj) S.cursor = curPos(); S.playing = null; [p.sO, p.sP].forEach(s => { if (s) { try { s.onended = null; s.stop(); } catch (e) { } } }); } updPlay(); }
   function updPlay() {
     const w = S.playing && S.playing.which;
     $('#playBtn').innerHTML = S.playing ? '■ إيقاف' : '▶ تشغيل';
@@ -749,13 +749,116 @@
   }
 
   /* ================= الربط ================= */
+
+  /* ================= علامات + إعادة تسجيل جزء (Punch & Roll) ================= */
+  function curPos() {
+    if (S.playing) return Math.min(S.cur.dur, S.proj.edits.trimS + Math.max(0, ctx().currentTime - S.playing.t0));
+    return S.cursor != null ? S.cursor : S.proj.edits.trimS;
+  }
+  const marks = () => (S.proj.edits.markers = S.proj.edits.markers || []);
+  function updCursor() { const c = $('#curl'); if (!S.cur || S.cursor == null) { c.style.display = 'none'; return; } c.style.display = 'block'; c.style.left = (S.cursor / S.cur.dur * 100) + '%'; }
+  function renderMarks() {
+    if (!S.cur) return; const m = marks().slice().sort((x, y) => x.t - y.t);
+    $('#mks').innerHTML = m.map(k => `<div class="mk" style="left:${(k.t / S.cur.dur * 100).toFixed(2)}%"></div>`).join('');
+    const row = $('#mkRow'); row.hidden = !m.length;
+    row.innerHTML = m.map(k => `<button class="chip mkc" data-mk="${k.id}">⚑ ${fmtDur(k.t)}<i data-mkdel="${k.id}" aria-label="احذف العلامة">✕</i></button>`).join('');
+    updCursor();
+  }
+  function addMark() {
+    if (!S.cur) return; const t = Math.max(0, Math.min(S.cur.dur, curPos())), m = marks();
+    if (m.some(k => Math.abs(k.t - t) < 0.25)) { toast('فيه علامة قريبة من هنا'); return; }
+    m.push({ id: 'm' + Date.now(), t }); S.cursor = t; haptic(); commit(false); renderMarks();
+  }
+  function flagWhileRecording() {
+    const r = S.rec; if (!r) return; const t = ((r.paused ? r.pauseAt : performance.now()) - r.t0 - r.pausedMs) / 1000; haptic();
+    r.marks.push({ id: 'm' + Date.now(), t: Math.max(0, t) }); toast('علامة عند ' + fmtDur(t), 1200);
+  }
+  const PN = { s: 0, e: 0, pre: 3, stage: 'idle', R: null, ins: null, out: null, src: null };
+  function pnNextMark(t) { const n = marks().filter(k => k.t > t + 0.3).sort((x, y) => x.t - y.t)[0]; return n ? n.t : S.cur.dur; }
+  function pnLabel() { $('#pnS').textContent = fmtDur(PN.s); $('#pnE').textContent = fmtDur(PN.e); $('#pnS').title = PN.s.toFixed(2); }
+  function pnReset() {
+    PN.stage = 'idle'; PN.ins = null; PN.out = null; $('#pnGo').textContent = 'ابدأ التسجيل'; $('#pnGo').hidden = false;
+    $('#pnPrev').hidden = true; $('#pnApply').hidden = true; $('#pnStat').className = 'pnStat'; $('#pnStat').textContent = 'اختار الجزء اللي عايز تعيده'; pnLabel();
+  }
+  function openPunch() {
+    if (!S.cur) return; stopPlay();
+    PN.s = Math.max(0, Math.min(S.cur.dur - 0.5, curPos())); PN.e = pnNextMark(PN.s); if (PN.e - PN.s < 0.3) PN.e = Math.min(S.cur.dur, PN.s + 3);
+    $$('#pnPre button').forEach(b => b.classList.toggle('on', +b.dataset.s === PN.pre));
+    pnReset(); $('#pn').hidden = false; requestAnimationFrame(() => $('#pn').classList.add('show'));
+  }
+  function closePunch() { pnAbort(); $('#pn').classList.remove('show'); setTimeout(() => $('#pn').hidden = true, 300); }
+  function pnTeardown() {
+    const R = PN.R; PN.R = null; if (!R) return;
+    try { R.src.disconnect(); R.node.disconnect(); R.mute.disconnect(); } catch (e) { }
+    R.stream.getTracks().forEach(t => t.stop()); setSession('playback'); clearInterval(R.tick);
+    if (R.pre) { try { R.pre.onended = null; R.pre.stop(); } catch (e) { } }
+  }
+  function pnAbort() { if (PN.stage === 'rec' || PN.stage === 'pre') { pnTeardown(); pnReset(); } if (PN.src) { try { PN.src.onended = null; PN.src.stop(); } catch (e) { } PN.src = null; } }
+  async function pnStart() {
+    if (PN.e - PN.s < 0.3) { toast('الجزء قصير جداً — حدّد بداية ونهاية أبعد'); return; }
+    const c = ctx(); setSession('play-and-record'); let stream;
+    try { stream = await openInput(c); } catch (e) { toast('محتاج إذن الميكروفون — اسمح بيه من الإعدادات', 4000); return; }
+    const src = c.createMediaStreamSource(stream), R = { stream, src, chunks: [], on: false, pre: null, sr: c.sampleRate, t0: 0 };
+    Object.assign(R, await makeTap(c, src, buf => { if (R.on) R.chunks.push(buf); })); PN.R = R;
+    const begin = () => { R.on = true; R.t0 = performance.now(); PN.stage = 'rec'; $('#pnGo').textContent = '■ وقّف'; $('#pnStat').className = 'pnStat rec'; R.tick = setInterval(() => { $('#pnStat').textContent = '● بيسجّل… ' + fmtDur((performance.now() - R.t0) / 1000); }, 250); haptic(); };
+    const pre = Math.min(PN.pre, PN.s);
+    if (pre > 0.2) {
+      PN.stage = 'pre'; $('#pnGo').textContent = 'إلغاء'; $('#pnStat').textContent = 'تمهيد… استعد لحد ما التسجيل يبدأ';
+      const b = c.createBuffer(1, Math.round(pre * S.cur.sr), S.cur.sr); b.getChannelData(0).set(S.cur.data.subarray(Math.round((PN.s - pre) * S.cur.sr), Math.round(PN.s * S.cur.sr)));
+      const so = c.createBufferSource(); so.buffer = b; so.connect(c.destination); R.pre = so; so.onended = () => { if (PN.R === R) begin(); }; so.start();
+    } else begin();
+  }
+  async function pnStop() {
+    const R = PN.R; if (!R) return; const chunks = R.chunks, sr = R.sr; pnTeardown();
+    let n = 0; chunks.forEach(c => n += c.length);
+    if (n < sr * 0.3) { toast('التسجيل قصير جداً'); pnReset(); return; }
+    let ins = new Float32Array(n), o = 0; chunks.forEach(c => { ins.set(c, o); o += c.length; });
+    if (sr !== S.cur.sr) ins = resample(ins, sr, S.cur.sr);
+    PN.ins = ins; PN.out = pnSplice(S.cur.data, S.cur.sr, PN.s, PN.e, ins); PN.stage = 'done';
+    $('#pnGo').textContent = 'سجّل تاني'; $('#pnPrev').hidden = false; $('#pnApply').hidden = false;
+    $('#pnStat').className = 'pnStat'; $('#pnStat').textContent = `الجزء الجديد ${fmtDur(ins.length / S.cur.sr)} (القديم ${fmtDur(PN.e - PN.s)}). اسمعه قبل ما تثبّته`;
+  }
+  function pnSplice(orig, sr, s, e, ins) {
+    const a = Math.round(s * sr), b = Math.round(e * sr), n = ins.length, fx = Math.min(Math.round(0.012 * sr), n >> 2);
+    const out = new Float32Array(a + n + (orig.length - b)); out.set(orig.subarray(0, a), 0); out.set(ins, a); out.set(orig.subarray(b), a + n);
+    if (a > 0 && a + fx <= orig.length) for (let i = 0; i < fx; i++) { const t = (i + 0.5) / fx, g1 = Math.sin(t * Math.PI / 2), g0 = Math.cos(t * Math.PI / 2); out[a + i] = orig[a + i] * g0 + ins[i] * g1; }
+    if (b < orig.length && b - fx >= 0) for (let i = 0; i < fx; i++) { const t = (i + 0.5) / fx, g1 = Math.sin(t * Math.PI / 2), g0 = Math.cos(t * Math.PI / 2); out[a + n - fx + i] = ins[n - fx + i] * g0 + orig[b - fx + i] * g1; }
+    return out;
+  }
+  function pnPreview() {
+    if (!PN.out) return; if (PN.src) { try { PN.src.onended = null; PN.src.stop(); } catch (e) { } PN.src = null; $('#pnPrev').textContent = 'اسمع الجزء'; return; }
+    stopPlay(); const c = ctx(), sr = S.cur.sr, from = Math.max(0, PN.s - 2), to = Math.min(PN.out.length / sr, PN.s + PN.ins.length / sr + 2);
+    const b = makeBuf([PN.out.subarray(Math.round(from * sr), Math.round(to * sr))], sr), so = c.createBufferSource(); so.buffer = b; so.connect(c.destination);
+    so.onended = () => { PN.src = null; $('#pnPrev').textContent = 'اسمع الجزء'; }; so.start(); PN.src = so; $('#pnPrev').textContent = '■ إيقاف';
+  }
+  async function pnApply() {
+    if (!PN.out) return; const out = PN.out, sr = S.cur.sr, delta = (out.length - S.cur.data.length) / sr, s = PN.s, e = PN.e, newDur = out.length / sr;
+    const map = t => t <= s ? t : t >= e ? t + delta : s;
+    try {
+      const m = Object.assign({}, await DB.get('meta', S.cur.id)), id = 't' + Date.now(), ed = Object.assign({}, S.proj.edits);
+      ed.trimS = map(ed.trimS || 0); ed.trimE = Math.min(newDur, map(ed.trimE == null ? S.cur.dur : ed.trimE));
+      ed.markers = marks().filter(k => k.t <= s || k.t >= e).map(k => ({ id: k.id, t: map(k.t) }));
+      Object.assign(m, { id, name: S.cur.name + ' — بعد الإعادة', date: Date.now(), dur: newDur, an: null, kind: S.proj.kind, edits: ed });
+      if (S.proj.engine === 'v2') { m.engine = 'v2'; m.st = S.proj.st; }
+      await DB.put('audio', { id, data: out }); await DB.put('meta', m);
+      closePunch(); toast('اتعملت نسخة جديدة. الأصل زي ما هو'); await openTake(id, true);
+    } catch (err) { toast('مقدرناش نحفظ النسخة — ممكن المساحة خلصت', 4000); }
+  }
+
   async function init() {
     $('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b && !b.disabled) setTab(b.dataset.tab); });
     $$('#kindSeg button').forEach(b => b.classList.toggle('on', b.dataset.kind === prefs.kind));
     $('#kindSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || S.rec) return; prefs.kind = b.dataset.kind; savePrefs(); $$('#kindSeg button').forEach(x => x.classList.toggle('on', x === b)); $('#prompter').hidden = prefs.kind !== 'speech'; });
     $('#prompter').hidden = prefs.kind !== 'speech';
     $('#recBtn').addEventListener('click', () => S.rec ? stopRec() : startRec());
-    $('#pauseBtn').addEventListener('click', togglePause);
+    $('#pauseBtn').addEventListener('click', togglePause); $('#flagBtn').addEventListener('click', flagWhileRecording);
+    $('#mkAdd').addEventListener('click', addMark); $('#pnOpen').addEventListener('click', openPunch); $('#pnClose').addEventListener('click', closePunch);
+    $('#mkRow').addEventListener('click', e => { const d = e.target.closest('[data-mkdel]'); if (d) { e.stopPropagation(); S.proj.edits.markers = marks().filter(k => k.id !== d.dataset.mkdel); commit(false); renderMarks(); return; } const b = e.target.closest('[data-mk]'); if (!b) return; const k = marks().find(x => x.id === b.dataset.mk); if (!k) return; S.cursor = k.t; updCursor(); if (k.t > S.proj.edits.trimS && k.t < S.proj.edits.trimE) play(abSel, k.t - S.proj.edits.trimS); });
+    $('#pnSetS').addEventListener('click', () => { if (PN.stage === 'rec' || PN.stage === 'pre') return; PN.s = Math.min(curPos(), S.cur.dur - 0.3); if (PN.e - PN.s < 0.3) PN.e = pnNextMark(PN.s); pnReset(); });
+    $('#pnSetE').addEventListener('click', () => { if (PN.stage === 'rec' || PN.stage === 'pre') return; const t = curPos(); if (t - PN.s < 0.3) { toast('النهاية لازم تكون بعد البداية'); return; } PN.e = t; pnReset(); });
+    $('#pnPre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; PN.pre = +b.dataset.s; $$('#pnPre button').forEach(x => x.classList.toggle('on', x === b)); });
+    $('#pnGo').addEventListener('click', () => { if (PN.stage === 'rec') pnStop(); else if (PN.stage === 'pre') pnAbort(); else pnStart(); });
+    $('#pnPrev').addEventListener('click', pnPreview); $('#pnApply').addEventListener('click', pnApply);
     $('#micCheck').addEventListener('click', micCheck);
     $('#devSel').addEventListener('change', e => { prefs.device = e.target.value; savePrefs(); toast('هنسجّل من المايك ده'); });
     $('#fileIn').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
@@ -784,7 +887,7 @@
     $('#abP').addEventListener('click', () => { abSel = 'proc'; S.playing ? abSwitch('proc') : play('proc'); });
     $('#matchChk').checked = prefs.match; $('#matchChk').addEventListener('change', e => { prefs.match = e.target.checked; savePrefs(); if (S.playing) play(S.playing.which, ctx().currentTime - S.playing.t0); });
     $('#pwave').addEventListener('click', e => { if (!S.processed) return; const r = e.currentTarget.getBoundingClientRect(); play(abSel, (e.clientX - r.left) / r.width * (S.processed.chans[0].length / S.processed.sr)); });
-    $('#wave').addEventListener('click', e => { if (!S.cur) return; const r = e.currentTarget.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * S.cur.dur; if (t > S.proj.edits.trimS && t < S.proj.edits.trimE) play(abSel, t - S.proj.edits.trimS); });
+    $('#wave').addEventListener('click', e => { if (!S.cur) return; const r = e.currentTarget.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * S.cur.dur; S.cursor = t; updCursor(); if (t > S.proj.edits.trimS && t < S.proj.edits.trimE) play(abSel, t - S.proj.edits.trimS); });
     $('#procBtn').addEventListener('click', runProcess);
     $('#openLib').addEventListener('click', openLib); $('#libClose').addEventListener('click', closeLib);
     $('#libTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; libGroup = b.dataset.g; renderLib(); });

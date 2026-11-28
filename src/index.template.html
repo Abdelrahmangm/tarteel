@@ -156,6 +156,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bor
 .orbRow{position:relative;display:flex;justify-content:center;align-items:center}
 .gbtn.round{width:48px;height:48px;padding:0;border-radius:50%;flex:none}
 .gbtn.round.sm{width:40px;height:40px;font-size:16px}
+.mks,.curl{position:absolute;inset:0;pointer-events:none}.curl{inset:0 auto 0 0;width:0;border-left:1.5px dashed rgba(255,255,255,.75);display:none}
+.mk{position:absolute;top:0;bottom:0;width:2px;background:rgba(251,230,189,.6)}.mk::after{content:"";position:absolute;top:0;left:2px;border:5px solid transparent;border-top-color:#fbe6bd;border-left-color:#fbe6bd}
+.mkBar{display:flex;gap:8px;margin:10px 0 2px}.mkBar .gbtn{flex:1}
+#mkRow{margin-top:8px}.mkc i{font-style:normal;margin-inline-start:10px;opacity:.55}
+#flagBtn{position:absolute;inset-inline-end:calc(50% + 66px)}
+.pnRange{display:flex;gap:10px;margin:8px 0}.pnRange>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:18px;background:rgba(255,255,255,.06)}.pnRange small{color:var(--mut)}.pnRange b{font-size:20px}
+.pnStat{min-height:22px;text-align:center;margin:8px 0;color:var(--mut);font-size:14px}.pnStat.rec{color:var(--red)}
 #pauseBtn{position:absolute;inset-inline-start:calc(50% + 66px)}#pauseBtn.on{box-shadow:inset 0 0 0 2px #fbe6bd}
 .gbtn.sm{padding:9px 14px;font-size:13px}.gbtn.wide{width:100%;margin:6px 0 12px}.gbtn:disabled{opacity:.4}
 .recTools{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
@@ -278,7 +285,7 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
       <div class="timer" id="timer">٠٠:٠٠</div>
       <div class="meter"><div id="meterFill"></div></div>
       <div class="meterDb" id="meterDb"></div>
-      <div class="orbRow"><button class="gbtn round" id="pauseBtn" hidden aria-label="إيقاف مؤقت">⏯</button><button class="orb" id="recBtn" aria-label="تسجيل"><span class="core"></span></button></div>
+      <div class="orbRow"><button class="gbtn round" id="flagBtn" hidden aria-label="علامة">⚑</button><button class="gbtn round" id="pauseBtn" hidden aria-label="إيقاف مؤقت">⏯</button><button class="orb" id="recBtn" aria-label="تسجيل"><span class="core"></span></button></div>
       <div class="hint" id="recHint">اضغط للتسجيل — سيب ثانيتين سكوت في الأول</div>
       <div class="recTools">
         <label class="gbtn" id="importLbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>استيراد صوت أو فيديو<input type="file" accept="audio/*,video/*" id="fileIn" hidden></label>
@@ -309,7 +316,9 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
       <div class="ed-head"><input id="takeName" aria-label="اسم التسجيل"><button class="gbtn round sm" id="undoBtn" aria-label="تراجع">↶</button><button class="gbtn round sm" id="redoBtn" aria-label="إعادة">↷</button></div>
       <div class="seg sm" id="kindEd"><button data-kind="quran">مشروع تلاوة</button><button data-kind="speech">مشروع كلام</button></div>
       <div class="banner" id="legacyBanner" hidden>التسجيل ده متعالج بالإعدادات القديمة وهي محفوظة زي ما هي. <button class="gbtn warm sm" id="legacyRe">معالجة آمنة بالمحرك الجديد</button></div>
-      <div class="wv"><canvas id="wave"></canvas><div class="ph" id="ph1"></div></div>
+      <div class="wv"><canvas id="wave"></canvas><div class="mks" id="mks"></div><div class="curl" id="curl"></div><div class="ph" id="ph1"></div></div>
+      <div class="mkBar"><button class="gbtn sm" id="mkAdd">⚑ علامة هنا</button><button class="gbtn sm" id="pnOpen">↺ إعادة تسجيل جزء</button></div>
+      <div class="chips" id="mkRow" hidden></div>
       <div class="trim">
         <div class="lbls"><span>القص</span><span id="trimLbl"></span></div>
         <input type="range" id="trimS" min="0" value="0" aria-label="البداية">
@@ -368,6 +377,21 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
   <input id="libSearch" class="inp" placeholder="دوّر في الـ٤٤ طابع">
   <div class="seg sm" id="libTabs"><button data-g="quran">التلاوة ١٩</button><button data-g="speech">الكلام والإذاعة ٢٥</button><button data-g="mine">بصمتي</button><button data-g="classic">كلاسيك</button></div>
   <div class="libList" id="libList"></div>
+</div></div>
+
+<!-- إعادة تسجيل جزء -->
+<div class="sheet" id="pn" hidden><div class="glass sheetBox">
+  <div class="sheetHead"><h2>إعادة تسجيل جزء</h2><button class="gbtn round sm" id="pnClose">✕</button></div>
+  <p class="tip2">بيتركّب الجزء الجديد في نسخة جديدة، والأصل مابيتغيرش. استخدم سماعة.</p>
+  <div class="pnRange">
+    <div><small>من</small><b id="pnS"></b><button class="gbtn sm" id="pnSetS">المؤشر هنا</button></div>
+    <div><small>لحد</small><b id="pnE"></b><button class="gbtn sm" id="pnSetE">المؤشر هنا</button></div>
+  </div>
+  <p class="tip2">اضغط على الموجة أو على علامة عشان تحرّك المؤشر.</p>
+  <div class="seg sm" id="pnPre"><button data-s="0">من غير تمهيد</button><button data-s="3" class="on">تمهيد ٣ ث</button><button data-s="6">تمهيد ٦ ث</button></div>
+  <div class="pnStat" id="pnStat"></div>
+  <div class="btnRow"><button class="gbtn warm" id="pnGo">ابدأ التسجيل</button><button class="gbtn" id="pnPrev" hidden>اسمع الجزء</button></div>
+  <div class="btnRow"><button class="gbtn warm" id="pnApply" hidden>ثبّته في نسخة جديدة</button></div>
 </div></div>
 
 <!-- التصدير -->
