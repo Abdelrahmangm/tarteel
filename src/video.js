@@ -21,6 +21,9 @@ const VIDEO = (() => {
     modern: { ar: 'عصري', bg: 'b_dusk', dim: 0.2, blur: 0, warm: 0.1, title: true, wave: true, motion: 0.3, font: 'bold' },
     podcast: { ar: 'بودكاست', bg: 'b_night', dim: 0.3, blur: 6, warm: 0, title: true, wave: true, motion: 0, font: 'bold' },
     luxury: { ar: 'فخامة هادية', bg: 'b_black', dim: 0, blur: 0, warm: 0.2, title: true, wave: false, motion: 0, font: 'serif', gold: true },
+    heritage: { ar: 'التراث', bg: 'b_sand', dim: 0.3, blur: 0, warm: 0.45, grain: 0.3, title: true, wave: false, motion: 0.2, font: 'serif', gold: true },
+    story: { ar: 'حكاية', bg: 'b_dusk', dim: 0.25, blur: 1, warm: 0.3, grain: 0.15, title: true, wave: false, motion: 0.5, font: 'serif' },
+    vradio: { ar: 'إذاعة قديمة', bg: 'b_sand', dim: 0.35, blur: 0, warm: 0.7, grain: 0.7, title: true, wave: true, motion: 0.1, font: 'serif' },
     custom: { ar: 'مخصص' }
   };
 

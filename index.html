@@ -390,7 +390,7 @@ h3{font-size:14px;color:#fff;margin:16px 0 8px}
   <p class="tip2" id="vSupport"></p>
   <div class="seg sm" id="vFmt"><button data-f="9:16">٩:١٦</button><button data-f="1:1">١:١</button><button data-f="4:5">٤:٥</button><button data-f="16:9">١٦:٩</button></div>
   <h3>القالب</h3>
-  <div class="chips" id="vTpl"><button class="chip" data-t="pure">خالص</button><button class="chip" data-t="serenity">سكينة</button><button class="chip" data-t="golden">الزمن الجميل</button><button class="chip" data-t="midnight">سكون الليل</button><button class="chip" data-t="modern">عصري</button><button class="chip" data-t="podcast">بودكاست</button><button class="chip" data-t="luxury">فخامة هادية</button><button class="chip" data-t="custom">مخصص</button></div>
+  <div class="chips" id="vTpl"><button class="chip" data-t="pure">خالص</button><button class="chip" data-t="serenity">سكينة</button><button class="chip" data-t="golden">الزمن الجميل</button><button class="chip" data-t="midnight">سكون الليل</button><button class="chip" data-t="modern">عصري</button><button class="chip" data-t="podcast">بودكاست</button><button class="chip" data-t="luxury">فخامة هادية</button><button class="chip" data-t="heritage">التراث</button><button class="chip" data-t="story">حكاية</button><button class="chip" data-t="vradio">إذاعة قديمة</button><button class="chip" data-t="custom">مخصص</button></div>
   <h3 id="vMine">خلفياتي</h3>
   <label class="gbtn warm wide">+ إضافة خلفية (فيديو أو صورة)<input type="file" id="vAdd" accept="video/*,image/*" multiple hidden></label>
   <div class="vBgList" id="vBgList"></div>
@@ -1369,6 +1369,9 @@ const VIDEO = (() => {
     modern: { ar: 'عصري', bg: 'b_dusk', dim: 0.2, blur: 0, warm: 0.1, title: true, wave: true, motion: 0.3, font: 'bold' },
     podcast: { ar: 'بودكاست', bg: 'b_night', dim: 0.3, blur: 6, warm: 0, title: true, wave: true, motion: 0, font: 'bold' },
     luxury: { ar: 'فخامة هادية', bg: 'b_black', dim: 0, blur: 0, warm: 0.2, title: true, wave: false, motion: 0, font: 'serif', gold: true },
+    heritage: { ar: 'التراث', bg: 'b_sand', dim: 0.3, blur: 0, warm: 0.45, grain: 0.3, title: true, wave: false, motion: 0.2, font: 'serif', gold: true },
+    story: { ar: 'حكاية', bg: 'b_dusk', dim: 0.25, blur: 1, warm: 0.3, grain: 0.15, title: true, wave: false, motion: 0.5, font: 'serif' },
+    vradio: { ar: 'إذاعة قديمة', bg: 'b_sand', dim: 0.35, blur: 0, warm: 0.7, grain: 0.7, title: true, wave: true, motion: 0.1, font: 'serif' },
     custom: { ar: 'مخصص' }
   };
 
